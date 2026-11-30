@@ -400,13 +400,13 @@ def generate_experiments_pdf(
     story.append(Paragraph(
         "Los conjuntos de datos climáticos satelitales y de reanálisis global presentan discrepancias sistemáticas e importantes con respecto a la realidad observada en superficie en regiones tropicales complejas: "
         "<br/><br/>"
-        "• <b>Precipitación (CHIRPS):</b> Sobreestimación de lloviznas espurias (<i>drizzle effect</i>) debida a la reflectividad infrarroja de cirros fríos durante la <i>Canícula</i> en el Corredor Seco Centroamericano (Funk et al., 2015; Maldonado et al., 2016); subestimación de picos ciclónicos (&gt;100 mm/día) por alisado espacial del píxel de 5.5 km (Dinku et al., 2018); y falta de resolución del forzamiento orográfico fino en barlovento/sotavento (Daly et al., 2008). "
+        "• <b>Precipitación (CHIRPS v2.0 y CHIRPS v3.0):</b> Sobreestimación de lloviznas espurias (<i>drizzle effect</i>) debida a la reflectividad infrarroja de cirros fríos durante la <i>Canícula</i> en el Corredor Seco Centroamericano (Funk et al., 2015; Maldonado et al., 2016); subestimación de picos ciclónicos (&gt;100 mm/día) por alisado espacial del píxel de 5.5 km (Dinku et al., 2018); y falta de resolución del forzamiento orográfico fino en barlovento/sotavento (Daly et al., 2008). "
         "<br/><br/>"
         "• <b>Temperatura Máxima (CHIRTS Tmax):</b> No modela la radiación solar directa según la orientación de ladera (<i>aspect</i>: calentamiento matutino este vs máximo vespertino oeste) ni captura olas de calor (&gt;38 &deg;C) en depresiones áridas (Golfo de Fonseca, valles tectónicos) (Coles, 2001; Funk et al., 2019). "
         "<br/><br/>"
         "• <b>Temperatura Mínima (CHIRTS Tmin):</b> No modela inversiones térmicas nocturnas ni drenaje catabático en valles intramontanos cerrados (Quetzaltenango, altiplano occidental) con heladas (&lt;0 &deg;C), ni caídas térmicas bruscas asimétricas por frentes fríos invernales (<i>Nortes</i>) (Alfaro et al., 2018). "
         "<br/><br/>"
-        "<b>Objetivo:</b> Ejecutar una matriz de <b>42 configuraciones evaluadas</b> (<b>3 controles de referencia sobre la malla satelital original sin corregir [<code>EXP_R00</code>, <code>EXP_TX00</code>, <code>EXP_TN00</code>]</b> más <b>39 experimentos controlados en CDT</b>: 15 de Precipitación en Fase 1 y Fase 2, 12 de Tmax y 12 de Tmin) para determinar las configuraciones óptimas climatológicas y estadísticas que propaguen coherentemente la información de estaciones sin generar artefactos espaciales.",
+        "<b>Objetivo:</b> Ejecutar una matriz de <b>58 configuraciones evaluadas</b> (<b>4 controles de referencia sobre la malla satelital original sin corregir [<code>EXP_R00</code> CHIRPS v2.0, <code>EXP_R00_v3</code> CHIRPS v3.0, <code>EXP_TX00</code> CHIRTS Tmax, <code>EXP_TN00</code> CHIRTS Tmin]</b> más <b>54 experimentos controlados en CDT</b>: 15 de Precipitación con CHIRPS v2.0, 15 de Precipitación con CHIRPS v3.0, 12 de Tmax y 12 de Tmin) para determinar las configuraciones óptimas climatológicas y estadísticas que propaguen coherentemente la información de estaciones sin generar artefactos espaciales.",
         body_style,
     ))
     story.append(Spacer(1, 3))
@@ -849,8 +849,8 @@ def generate_experiments_pdf(
     story.append(t_table_r2)
     story.append(Spacer(1, 2))
 
-    # Leaderboard Lluvia
-    story.append(Paragraph("<b>Ranking Consolidado de Precipitación — Ronda 2 (15 Exp. CDT + Control EXP_R00 en Centroamérica)</b>", h2_style))
+    # Leaderboard Lluvia CHIRPS v2.0
+    story.append(Paragraph("<b>Ranking Consolidado de Precipitación (CHIRPS v2.0) — Ronda 2 (15 Exp. CDT + Control EXP_R00 en Centroamérica)</b>", h2_style))
     th_lb_row = [
         Paragraph("#", th_lb),
         Paragraph("Experimento ID", th_lb),
@@ -868,12 +868,12 @@ def generate_experiments_pdf(
     ]
     rows_lb_data = [
         ("1*", "EXP_R02_SBA_IDW_RnoR", "SBA IDW 3 pasadas + RnoR dura", "0.451", "0.520", "12.14", "-0.81%", "0.771", "0.328", "0.343", "0.500", "0.553", "DESCARTADO (Ojos de buey IDW)", False),
-        ("2", "EXP_R11_Shepard_Median_Coarse", "Shepard Mediana + CoarseGrid (1.5°)", "0.447", "0.513", "12.53", "+2.52%", "0.756", "0.305", "0.361", "0.517", "0.547", "TOP 1 FÍSICO (Máx ETS/HSS, sin dianas)", True),
-        ("3", "EXP_R15_Shepard_RnoR_Smooth", "Shepard Suave (RnoRCutOff=2, 1.2°)", "0.431", "0.504", "12.65", "+1.02%", "0.746", "0.306", "0.354", "0.510", "0.544", "TOP 2 FÍSICO (Co-ganador hidrológico)", True),
-        ("4", "EXP_R12_Shepard_Local_Orn", "Shepard Confinado Local (rad 0.9°)", "0.421", "0.489", "13.00", "+0.22%", "0.716", "0.298", "0.346", "0.502", "0.538", "TOP 3 FÍSICO (Mín PBIAS y FAR)", True),
-        ("5", "EXP_R08_Shepard_Complex_Relief", "Shepard Relieve Complejo (rad 1.5°)", "0.439", "0.502", "12.89", "+3.75%", "0.727", "0.309", "0.343", "0.498", "0.533", "Admisible (#4 Físico)", False),
-        ("6", "EXP_R14_Spheremap_Median", "Spheremap Gran Círculo + Mediana", "0.426", "0.486", "13.36", "+3.96%", "0.721", "0.298", "0.349", "0.506", "0.525", "Admisible (#5 Físico)", False),
-        ("7", "EXP_R09_Spheremap_Trans_Caribe", "Spheremap Gran Círculo Estándar", "0.421", "0.482", "13.56", "+4.89%", "0.701", "0.304", "0.334", "0.489", "0.515", "Admisible (#6 Físico)", False),
+        ("2", "EXP_R11_Shepard_Median_Coarse", "Shepard Mediana + CoarseGrid (1.5°)", "0.447", "0.513", "12.53", "+2.52%", "0.756", "0.305", "0.361", "0.517", "0.547", "TOP 1 CLIMATOLÓGICO (Máx ETS/HSS, sin dianas)", True),
+        ("3", "EXP_R15_Shepard_RnoR_Smooth", "Shepard Suave (RnoRCutOff=2, 1.2°)", "0.431", "0.504", "12.65", "+1.02%", "0.746", "0.306", "0.354", "0.510", "0.544", "TOP 2 CLIMATOLÓGICO (Balance hídrico)", True),
+        ("4", "EXP_R12_Shepard_Local_Orn", "Shepard Confinado Local (rad 0.9°)", "0.421", "0.489", "13.00", "+0.22%", "0.716", "0.298", "0.346", "0.502", "0.538", "TOP 3 CLIMATOLÓGICO (Mín PBIAS y FAR)", True),
+        ("5", "EXP_R08_Shepard_Complex_Relief", "Shepard Relieve Complejo (rad 1.5°)", "0.439", "0.502", "12.89", "+3.75%", "0.727", "0.309", "0.343", "0.498", "0.533", "Admisible (#4 Climatológico)", False),
+        ("6", "EXP_R14_Spheremap_Median", "Spheremap Gran Círculo + Mediana", "0.426", "0.486", "13.36", "+3.96%", "0.721", "0.298", "0.349", "0.506", "0.525", "Admisible (#5 Climatológico)", False),
+        ("7", "EXP_R09_Spheremap_Trans_Caribe", "Spheremap Gran Círculo Estándar", "0.421", "0.482", "13.56", "+4.89%", "0.701", "0.304", "0.334", "0.489", "0.515", "Admisible (#6 Climatológico)", False),
         ("8", "EXP_R04_SBA_OKR_BernoulliWeib", "QM Paramétrico Weibull + OKR Bloques", "0.396", "0.506", "12.04", "+4.90%", "0.783", "0.360", "0.298", "0.438", "0.505", "Alisado OKR / FAR alto", False),
         ("9*", "EXP_R01_SBA_IDW_Baseline", "IDW Plano Monocapa (Sin RnoR)", "0.415", "0.518", "12.22", "+9.01%", "0.797", "0.371", "0.304", "0.457", "0.499", "Control Línea Base 2D (Ojos de buey)", False),
         ("10", "EXP_R06_Barnes_Gauss_Coastal", "Barnes BSc Gaussiano Costero (NN-3D)", "0.391", "0.475", "13.94", "+9.76%", "0.702", "0.312", "0.325", "0.480", "0.482", "Admisible en costas (Alisado)", False),
@@ -882,11 +882,11 @@ def generate_experiments_pdf(
         ("13", "EXP_R10_RK_FullTopography_Asp", "RK Máxima Complejidad DEM+Aspect", "0.388", "0.511", "12.01", "+10.65%", "0.778", "0.374", "0.286", "0.430", "0.478", "Descartado (Regresión DEM lineal)", False),
         ("14", "EXP_R07_Cressman_Spherical", "Cressman 4 pasadas (1.0° a 0.25°)", "0.394", "0.468", "14.28", "+10.98%", "0.680", "0.308", "0.318", "0.472", "0.474", "Guía Oficial CDT (CSc)", False),
         ("15", "EXP_R03_SBA_OKR_BernoulliGamma", "QM Paramétrico Gamma + OKR Bloques", "0.353", "0.501", "12.24", "+12.68%", "0.786", "0.365", "0.292", "0.431", "0.456", "Descartado (Inflación Gamma)", False),
-        ("Control", "EXP_R00_Raw_CHIRPS", "Control 0: Malla CHIRPS v2.0 Sin Corregir", "0.315", "0.382", "13.35", "-2.27%", "0.660", "0.362", "0.263", "0.407", "0.449", "Referencia Malla Original (0.05°)", False),
+        ("Control", "EXP_R00_Raw_CHIRPS", "Control 0: Malla CHIRPS v2.0 Sin Corregir", "0.315", "0.382", "13.35", "-2.27%", "0.660", "0.362", "0.263", "0.407", "0.449", "Referencia Malla Original v2.0 (0.05°)", False),
     ]
 
     table_lb_rows = [th_lb_row]
-    winner_row_idx = None
+    winner_row_indices = []
     for idx, (rk, eid, met, kge, r_val, rmse, pb, pod, far, ets, hss, sk, st, is_win) in enumerate(rows_lb_data, start=1):
         st_style = td_lb_winner if is_win else td_lb
         table_lb_rows.append([
@@ -905,7 +905,7 @@ def generate_experiments_pdf(
             Paragraph(st, st_style),
         ])
         if is_win:
-            winner_row_idx = idx
+            winner_row_indices.append(idx)
 
     t_table_lb = Table(table_lb_rows, colWidths=[0.24 * inch, 1.36 * inch, 1.40 * inch, 0.38 * inch, 0.35 * inch, 0.40 * inch, 0.44 * inch, 0.36 * inch, 0.36 * inch, 0.36 * inch, 0.36 * inch, 0.39 * inch, 1.10 * inch])
     style_lb_cmds = [
@@ -919,21 +919,148 @@ def generate_experiments_pdf(
         ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
         ("RIGHTPADDING", (0, 0), (-1, -1), 1.5),
     ]
-    if winner_row_idx:
-        style_lb_cmds.append(("BACKGROUND", (0, winner_row_idx), (-1, winner_row_idx), colors.HexColor("#D1FAE5")))
+    for w_idx in winner_row_indices:
+        style_lb_cmds.append(("BACKGROUND", (0, w_idx), (-1, w_idx), colors.HexColor("#D1FAE5")))
     t_table_lb.setStyle(TableStyle(style_lb_cmds))
     story.append(t_table_lb)
     story.append(Spacer(1, 2))
 
-    # DISCUSIÓN DE RESULTADOS DE PRECIPITACIÓN
-    story.append(Paragraph("5.3. Discusión Climatológica y Estadística de Precipitación en Centroamérica", h2_style))
+    # DISCUSIÓN DE RESULTADOS DE PRECIPITACIÓN CHIRPS v2.0
+    story.append(Paragraph("5.3. Discusión Climatológica y Estadística de Precipitación con CHIRPS v2.0", h2_style))
     story.append(Paragraph(
         "<b>1. La Paradoja de la Validación Cruzada y el Descarte de EXP_R02 por 'Ojos de Buey' (Bull's-Eyes):</b> En redes de estaciones con muestreo irregular y agrupado en valles (<i>clustered networks</i>), las métricas puntuales en estaciones <i>holdout</i> no detectan los artefactos que el interpolador introduce en el espacio inter-estación (Daly, 2006; Hofstra et al., 2008). Aunque <code>EXP_R02_SBA_IDW_RnoR</code> encabeza marginalmente el GSS bruto en la Ronda 2 (0.553 vs 0.547 de R11 y 0.544 de R15, con una diferencia en KGE de apenas +0.003, estadísticamente indistinguible), su interpolación <b>IDW isotrópica</b> (<i>w<sub>i</sub> = d<sub>i</sub><sup>-2</sup></i>) impone derivada nula sobre cada estación (&nabla;<i>Z</i>(<b>x</b><sub>i</sub>) = 0) y carece de desagrupamiento direccional (<i>declustering</i>), generando <b>anillos concéntricos de 'ojo de buey'</b> alrededor de los pluviómetros (Shepard, 1968; Willmott et al., 1985). Estadísticamente, estos halos radiales de lluvia se reflejan en un +2.3% más de Falsas Alarmas (<b>FAR = 0.328</b>) y menor habilidad categórica (ETS = 0.343).<br/>"
-        "<b>2. Selección del Top 3 con Shepard Modificado (EXP_R11, EXP_R15, EXP_R12):</b> Al introducir el término de apantallamiento angular <i>s<sub>i</sub> = &Sigma; d<sub>j</sub><sup>-p</sup>(1 - cos &theta;<sub>ij</sub>)</i> y derivadas direccionales de Taylor, la familia Shepard suprime los ojos de buey y domina tanto en consistencia climatológica como en desempeño estadístico frente a la malla sin corregir <code>EXP_R00</code> (KGE=0.315): "
-        "<b>(a) Top 1 (EXP_R11, GSS=0.547, KGE=0.447 [+41.9% vs R00]):</b> La mediana robusta y la malla gruesa costera logran la <b>máxima destreza de detección categórica de toda la suite (ETS = 0.361, HSS = 0.517, FAR = 0.305)</b>; "
+        "<b>2. Selección del Top 3 en CHIRPS v2.0 con Shepard Modificado (EXP_R11, EXP_R15, EXP_R12):</b> Al introducir el término de apantallamiento angular <i>s<sub>i</sub> = &Sigma; d<sub>j</sub><sup>-p</sup>(1 - cos &theta;<sub>ij</sub>)</i> y derivadas direccionales de Taylor, la familia Shepard suprime los ojos de buey y domina tanto en consistencia climatológica como en desempeño estadístico frente a la malla sin corregir <code>EXP_R00</code> (KGE=0.315): "
+        "<b>(a) Top 1 (EXP_R11, GSS=0.547, KGE=0.447 [+41.9% vs R00]):</b> La mediana robusta y la malla gruesa costera logran la <b>máxima destreza de detección categórica de toda la suite v2.0 (ETS = 0.361, HSS = 0.517, FAR = 0.305)</b>; "
         "<b>(b) Top 2 (EXP_R15, GSS=0.544, KGE=0.431):</b> La transición continua suave (<code>RnoRCutOff=2</code> entre 0.1 y 1.0 mm) preserva lluvias ligeras reales con un balance volumétrico casi perfecto (<b>PBIAS = +1.02%</b>, ETS = 0.354); "
         "<b>(c) Top 3 (EXP_R12, GSS=0.538, KGE=0.421):</b> El confinamiento radial a 0.9° (~100 km) evita el trasvase de humedad Caribe &harr; Pacífico a través de la divisoria continental, logrando el <b>menor sesgo volumétrico (PBIAS = +0.22%) y menor tasa de falsas alarmas (FAR = 0.298)</b>.<br/>"
         "<b>3. Comparación frente a la Guía Oficial CDT (EXP_R07) y Regression Kriging (EXP_R05, EXP_R10):</b> El esquema Cressman de la guía CDT (<code>EXP_R07</code>) cae al puesto #14 (GSS=0.474, RMSE=14.28 mm, PBIAS=+10.98%) porque su radio final de 0.25° genera manchas circulares aisladas. Asimismo, los modelos <code>RK</code> con regresión lineal diaria contra el DEM (<code>EXP_R05</code>, <code>EXP_R10</code>) fracasan (PBIAS &gt; +10.6%, FAR &gt; 37%) porque en el trópico el máximo pluviométrico ocurre a media ladera (800–1,800 msnm) y disminuye hacia las cumbres altas (Hastenrath, 1967).",
+        body_style,
+    ))
+    story.append(PageBreak())
+
+    # =========================================================================
+    # PÁGINA 5: SUITE A-v3 - PRECIPITACIÓN CON CHIRPS v3.0 Y COMPARATIVA v2 vs v3
+    # =========================================================================
+    story.append(Paragraph("5.4. Suite A-v3: Evaluación de Precipitación con CHIRPS v3.0 y Comparativa Directa CHIRPS v2.0 vs. v3.0", h1_style))
+    story.append(Paragraph(
+        "Con el propósito de cuantificar el impacto de la nueva generación satelital <b>CHIRPS v3.0</b> frente a <b>CHIRPS v2.0</b> bajo condiciones experimentales idénticas (mismas 237 estaciones de entrenamiento y 29 estaciones <i>holdout</i> ciegas en Centroamérica, 1991–2020), se ejecutó la batería completa de 16 configuraciones sobre CHIRPS v3.0 (<code>EXP_R00_Raw_CHIRPS_v3</code> y <code>EXP_R01_v3</code> a <code>EXP_R15_v3</code>):",
+        body_style,
+    ))
+    story.append(Spacer(1, 2))
+
+    story.append(Paragraph("<b>Ranking Consolidado de Precipitación (CHIRPS v3.0) — 15 Exp. CDT + Control EXP_R00_v3 en Centroamérica</b>", h2_style))
+    rows_lb_v3_data = [
+        ("1", "EXP_R08_Shepard_Complex_Relief_v3", "Shepard Relieve Complejo (rad 1.5°)", "0.497", "0.538", "11.83", "-0.28%", "0.779", "0.307", "0.368", "0.527", "0.581", "TOP 1 CLIMATOLÓGICO Y #1 GSS (Balance -0.28%)", True),
+        ("2*", "EXP_R02_SBA_IDW_RnoR_v3", "SBA IDW 3 pasadas + RnoR dura", "0.508", "0.573", "10.87", "-4.53%", "0.826", "0.325", "0.371", "0.531", "0.577", "DESCARTADO (Ojos de buey IDW + Sesgo -4.5%)", False),
+        ("3", "EXP_R11_Shepard_Median_Coarse_v3", "Shepard Mediana + CoarseGrid (1.5°)", "0.473", "0.534", "11.89", "-0.18%", "0.786", "0.301", "0.378", "0.537", "0.574", "TOP 2 CLIMATOLÓGICO (#1 ETS=0.378, PBIAS=-0.18%)", True),
+        ("4", "EXP_R09_Spheremap_Trans_Caribe_v3", "Spheremap Gran Círculo Estándar", "0.476", "0.514", "12.66", "+1.82%", "0.748", "0.302", "0.357", "0.516", "0.559", "TOP 3 CLIMATOLÓGICO (Geodésica esférica sin dianas)", True),
+        ("5*", "EXP_R01_SBA_IDW_Baseline_v3", "IDW Plano Monocapa (Sin RnoR)", "0.475", "0.572", "10.87", "+3.95%", "0.874", "0.379", "0.319", "0.475", "0.557", "Control Línea Base 2D (Ojos de buey + FAR=0.379)", False),
+        ("6", "EXP_R06_Barnes_Gauss_Coastal_v3", "Barnes BSc Gaussiano Costero (NN-3D)", "0.473", "0.513", "12.51", "+1.97%", "0.745", "0.309", "0.348", "0.507", "0.556", "Admisible (#4 Climatológico, +0.082 KGE vs v2)", False),
+        ("7", "EXP_R14_Spheremap_Median_v3", "Spheremap Gran Círculo + Mediana", "0.449", "0.501", "12.80", "+0.85%", "0.747", "0.292", "0.367", "0.526", "0.552", "Admisible (#5 Climatológico, FAR=0.292)", False),
+        ("8", "EXP_R13_QM_Empirical_ECDF_v3", "QM Empírico (qmecdf) + Shepard", "0.446", "0.529", "12.24", "+6.18%", "0.773", "0.320", "0.347", "0.504", "0.533", "Admisible con sesgo húmedo moderado (+6.2%)", False),
+        ("9", "EXP_R04_SBA_OKR_BernoulliWeib_v3", "QM Paramétrico Weibull + OKR Bloques", "0.434", "0.524", "11.86", "+3.26%", "0.765", "0.360", "0.300", "0.442", "0.530", "Alisado OKR / FAR alto (0.360)", False),
+        ("10", "EXP_R15_Shepard_RnoR_Smooth_v3", "Shepard Suave (RnoRCutOff=2, 1.2°)", "0.436", "0.522", "12.01", "-7.00%", "0.762", "0.294", "0.369", "0.526", "0.529", "Truncamiento seco en v3 (PBIAS=-7.00%)", False),
+        ("11", "EXP_R07_Cressman_Spherical_v3", "Cressman 4 pasadas (1.0° a 0.25°)", "0.447", "0.491", "13.50", "+7.40%", "0.725", "0.311", "0.334", "0.492", "0.516", "Guía Oficial CDT (CSc, radios circulares)", False),
+        ("12", "EXP_R12_Shepard_Local_Orn_v3", "Shepard Confinado Local (rad 0.9°)", "0.417", "0.507", "12.42", "-7.55%", "0.733", "0.284", "0.363", "0.519", "0.515", "Truncamiento seco en v3 (PBIAS=-7.55%)", False),
+        ("13", "EXP_R05_RK_Topography_BW_v3", "Regression Kriging DEM+Slope (Weibull)", "0.437", "0.527", "11.73", "+8.03%", "0.774", "0.370", "0.294", "0.439", "0.511", "Descartado (Regresión DEM lineal + FAR 0.370)", False),
+        ("14", "EXP_R10_RK_FullTopography_Asp_v3", "RK Máxima Complejidad DEM+Aspect", "0.436", "0.528", "11.71", "+8.15%", "0.771", "0.373", "0.289", "0.434", "0.510", "Descartado (Regresión DEM lineal + FAR 0.373)", False),
+        ("15", "EXP_R03_SBA_OKR_BernoulliGamma_v3", "QM Paramétrico Gamma + OKR Bloques", "0.405", "0.529", "11.75", "+11.53%", "0.771", "0.367", "0.291", "0.431", "0.486", "Descartado (Inflación Gamma +11.5%)", False),
+        ("Control", "EXP_R00_Raw_CHIRPS_v3", "Control 0: Malla CHIRPS v3.0 Sin Corregir", "0.349", "0.465", "11.82", "+3.94%", "0.910", "0.428", "0.261", "0.407", "0.475", "Referencia Malla Original v3.0 (0.05°)", False),
+    ]
+
+    table_lb_v3_rows = [th_lb_row]
+    win_v3_indices = []
+    for idx, (rk, eid, met, kge, r_val, rmse, pb, pod, far, ets, hss, sk, st, is_win) in enumerate(rows_lb_v3_data, start=1):
+        st_style = td_lb_winner if is_win else td_lb
+        table_lb_v3_rows.append([
+            Paragraph(f"<b>{rk}</b>", td_lb_winner if is_win else td_lb_bold),
+            Paragraph(eid, td_lb_winner if is_win else td_lb),
+            Paragraph(met, td_lb),
+            Paragraph(kge, td_lb_winner if is_win else td_lb),
+            Paragraph(r_val, td_lb),
+            Paragraph(rmse, td_lb),
+            Paragraph(pb, td_lb),
+            Paragraph(pod, td_lb),
+            Paragraph(far, td_lb),
+            Paragraph(ets, td_lb),
+            Paragraph(hss, td_lb),
+            Paragraph(sk, td_lb_winner if is_win else td_lb_bold),
+            Paragraph(st, st_style),
+        ])
+        if is_win:
+            win_v3_indices.append(idx)
+
+    t_table_lb_v3 = Table(table_lb_v3_rows, colWidths=[0.24 * inch, 1.36 * inch, 1.40 * inch, 0.38 * inch, 0.35 * inch, 0.40 * inch, 0.44 * inch, 0.36 * inch, 0.36 * inch, 0.36 * inch, 0.36 * inch, 0.39 * inch, 1.10 * inch])
+    style_lb_v3_cmds = [
+        ("BACKGROUND", (0, 0), (-1, 0), SECONDARY),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("GRID", (0, 0), (-1, -1), 0.4, BORDER_COLOR),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHT_BG]),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.0),
+        ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 1.5),
+    ]
+    for w_idx in win_v3_indices:
+        style_lb_v3_cmds.append(("BACKGROUND", (0, w_idx), (-1, w_idx), colors.HexColor("#D1FAE5")))
+    t_table_lb_v3.setStyle(TableStyle(style_lb_v3_cmds))
+    story.append(t_table_lb_v3)
+    story.append(Spacer(1, 3))
+
+    story.append(Paragraph("<b>Comparativa Pareada Directa CHIRPS v2.0 vs. CHIRPS v3.0 (Resumen de Controles y Familias Principales)</b>", h2_style))
+    th_v2v3 = [
+        Paragraph("Configuración Base", th_lb),
+        Paragraph("GSS v2.0", th_lb),
+        Paragraph("GSS v3.0", th_lb),
+        Paragraph("&Delta;GSS", th_lb),
+        Paragraph("KGE v2.0", th_lb),
+        Paragraph("KGE v3.0", th_lb),
+        Paragraph("&Delta;KGE", th_lb),
+        Paragraph("RMSE v2", th_lb),
+        Paragraph("RMSE v3", th_lb),
+        Paragraph("&Delta;RMSE", th_lb),
+        Paragraph("PBIAS v2", th_lb),
+        Paragraph("PBIAS v3", th_lb),
+        Paragraph("ETS v2 / v3", th_lb),
+        Paragraph("Versión Superior", th_lb),
+    ]
+    rows_v2v3_data = [
+        ("EXP_R00_Raw_CHIRPS (Crudo)", "0.449", "0.475", "+0.026", "0.315", "0.349", "+0.034", "13.35", "11.82", "-1.53", "-2.27%", "+3.94%", "0.263 / 0.261", "CHIRPS v3.0 (+10.8% KGE)"),
+        ("EXP_R08_Shepard_Complex_Relief", "0.533", "0.581", "+0.048", "0.439", "0.497", "+0.058", "12.89", "11.83", "-1.06", "+3.75%", "-0.28%", "0.343 / 0.368", "CHIRPS v3.0 (Top 1 v3)"),
+        ("EXP_R11_Shepard_Median_Coarse", "0.547", "0.574", "+0.027", "0.447", "0.473", "+0.026", "12.53", "11.89", "-0.63", "+2.52%", "-0.18%", "0.361 / 0.378", "CHIRPS v3.0 (#1 ETS=0.378)"),
+        ("EXP_R09_Spheremap_Trans_Caribe", "0.515", "0.559", "+0.044", "0.421", "0.476", "+0.055", "13.56", "12.66", "-0.90", "+4.89%", "+1.82%", "0.334 / 0.357", "CHIRPS v3.0 (Top 3 v3)"),
+        ("EXP_R06_Barnes_Gauss_Coastal", "0.482", "0.556", "+0.074", "0.391", "0.473", "+0.082", "13.94", "12.51", "-1.43", "+9.76%", "+1.97%", "0.325 / 0.348", "CHIRPS v3.0 (Máx salto +0.082)"),
+        ("EXP_R14_Spheremap_Median", "0.525", "0.552", "+0.028", "0.426", "0.449", "+0.023", "13.36", "12.80", "-0.55", "+3.96%", "+0.85%", "0.349 / 0.367", "CHIRPS v3.0"),
+        ("EXP_R15_Shepard_RnoR_Smooth", "0.544", "0.529", "-0.015", "0.431", "0.436", "+0.004", "12.65", "12.01", "-0.64", "+1.02%", "-7.00%", "0.354 / 0.369", "v3 en KGE/ETS; v2 en PBIAS"),
+        ("EXP_R12_Shepard_Local_Orn", "0.538", "0.515", "-0.023", "0.421", "0.417", "-0.004", "13.00", "12.42", "-0.59", "+0.22%", "-7.55%", "0.346 / 0.363", "CHIRPS v2.0 (Sin sesgo seco)"),
+    ]
+    t_v2v3_rows = [th_v2v3]
+    for r_item in rows_v2v3_data:
+        t_v2v3_rows.append([Paragraph(f"<b>{r_item[0]}</b>", td_lb_bold)] + [Paragraph(c, td_lb) for c in r_item[1:-1]] + [Paragraph(f"<b>{r_item[-1]}</b>", td_lb_winner)])
+    t_v2v3 = Table(t_v2v3_rows, colWidths=[1.48 * inch, 0.40 * inch, 0.40 * inch, 0.40 * inch, 0.40 * inch, 0.40 * inch, 0.40 * inch, 0.42 * inch, 0.42 * inch, 0.42 * inch, 0.44 * inch, 0.44 * inch, 0.56 * inch, 0.92 * inch])
+    t_v2v3.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), PRIMARY),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("GRID", (0, 0), (-1, -1), 0.4, BORDER_COLOR),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHT_BG]),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.0),
+        ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 1.5),
+    ]))
+    story.append(t_v2v3)
+    story.append(Spacer(1, 2))
+
+    story.append(Paragraph("5.5. Discusión Climatológica: Por Qué CHIRPS v3.0 Supera a v2.0 y Selección del Top 3 en CHIRPS v3.0", h2_style))
+    story.append(Paragraph(
+        "<b>1. Estructura de la Señal Nativa en CHIRPS v3.0 (Mayor Sincronía Temporal + Efecto Llovizna Corregible):</b> La evaluación del producto crudo <code>EXP_R00_Raw_CHIRPS_v3</code> revela que CHIRPS v3.0 posee una correlación temporal diaria sustancialmente más alta que v2.0 (<b>r = 0.465 vs 0.382 [+21.7%]</b>) y un error cuadrático diario mucho menor (<b>RMSE = 11.82 vs 13.35 mm/día [&minus;1.53 mm]</b>), elevando su KGE base de 0.315 a <b>0.349</b>. No obstante, el producto crudo v3.0 detecta el 91.0% de los días lluviosos (POD = 0.910) a expensas de una mayor frecuencia de llovizna satelital en días secos (<b>FAR = 0.428 vs 0.362 en v2.0</b>). Al aplicar la máscara logística <code>RnoR</code> de CDT acoplada a interpoladores direccionales libres de ojos de buey, CDT depura esa llovizna espuria (reduciendo el FAR de 0.428 a <b>0.301–0.307</b>) y libera toda la ganancia de correlación y amplitud de CHIRPS v3.0, haciendo que <b>15 de los 16 experimentos superen a su contraparte v2.0</b>.<br/>"
+        "<b>2. Convergencia Estadística y Climatológica en el Top 3 de CHIRPS v3.0 (EXP_R08_v3, EXP_R11_v3, EXP_R09_v3):</b> Una vez descartados <code>EXP_R02_v3</code> y <code>EXP_R01_v3</code> por los artefactos concéntricos de ojo de buey del interpolador IDW (además del sesgo seco de &minus;4.53% en R02_v3), el podio de CHIRPS v3.0 muestra una convergencia notable: "
+        "<b>(a) Top 1 (EXP_R08_Shepard_Complex_Relief_v3, GSS=0.581 [#1 absoluto], KGE=0.497, KGE Med.=0.518):</b> Supera incluso al IDW en puntuación global GSS (0.581 vs 0.577), reduce el RMSE a <b>11.83 mm/día</b>, cierra el balance hídrico con error casi nulo (<b>PBIAS = &minus;0.28%</b>) y elimina los ojos de buey mediante apantallamiento angular de Shepard; "
+        "<b>(b) Top 2 (EXP_R11_Shepard_Median_Coarse_v3, GSS=0.574, KGE=0.473):</b> Alcanza la <b>máxima habilidad categórica de las 32 corridas de precipitación (ETS = 0.378, HSS = 0.537, FAR = 0.301)</b> y el mejor cierre volumétrico (<b>PBIAS = &minus;0.18%</b>), confirmando la robustez transversal de <code>EXP_R11</code> (Top 1 en v2.0 y Top 2 en v3.0); "
+        "<b>(c) Top 3 (EXP_R09_Spheremap_Trans_Caribe_v3, GSS=0.559, KGE=0.476, KGE Med.=0.493, PBIAS=+1.82%, ETS=0.357):</b> Extiende el apantallamiento direccional de Shepard sobre trigonometría esférica de gran círculo libre de ojos de buey (seguido muy de cerca por el filtro gaussiano continuo de Barnes <code>EXP_R06_v3</code> con GSS=0.556 y KGE=0.473).<br/>"
+        "<b>3. Por qué EXP_R15_v3 y EXP_R12_v3 salen del Top 3 en CHIRPS v3.0:</b> Las parametrizaciones de Fase 2 con corte agresivo de llovizna (<code>RnoRCutOff=2</code> en R15) o radio confinado a 0.9° (R12) fueron calibradas para el sesgo húmedo de CHIRPS v2.0; al aplicarse sobre la distribución más repartida de CHIRPS v3.0, sobre-recortan lluvia real e inducen un déficit volumétrico seco de <b>PBIAS = &minus;7.00% y &minus;7.55%</b>, mientras que los esquemas con radio sinóptico de 1.5° y umbral estándar (<code>R08_v3</code>, <code>R11_v3</code>, <code>R09_v3</code>) conservan el volumen dentro de &plusmn;1.8%.",
         body_style,
     ))
     story.append(PageBreak())
@@ -1492,46 +1619,55 @@ def generate_experiments_pdf(
     story.append(PageBreak())
 
     # =========================================================================
-    # PÁGINA 11: CUADRO DE HONOR, CONCLUSIONES Y SENSIBILIDAD DE DOMINIO
+    # PÁGINA 11: CUADRO DE HONOR, CONSOLIDADO DEL TOP 3 POR VARIABLE Y CONCLUSIONES
     # =========================================================================
-    story.append(Paragraph("9. Cuadro de Honor Oficial, Conclusiones de Selección Dual y Sensibilidad de Dominio", h1_style))
+    story.append(Paragraph("9. Cuadro de Honor Oficial, Consolidado del Top 3 por Variable (incluyendo CHIRPS v2.0 y v3.0) y Conclusiones", h1_style))
     story.append(Paragraph(
-        "La elección de los modelos óptimos para la generación de productos climáticos operacionales no puede descansar exclusivamente en el ordenamiento ciego de una métrica puntual sobre estaciones de valle (<i>Paradoja de la Validación Cruzada</i>; Daly, 2006; Hofstra et al., 2008), sino en la <b>convergencia entre destreza estadística (GSS, KGE, RMSE, ETS, PBIAS) y coherencia climatológica espacial</b> (ausencia de artefactos de 'ojo de buey' y conservación del gradiente térmico vertical &Gamma; = &minus;&part;<i>T</i>/&part;<i>z</i>). Bajo este criterio dual sobre las 42 configuraciones evaluadas (1991–2020), se formaliza el <b>Top 3 oficial por variable</b>:",
+        "La elección de los modelos óptimos para la generación de productos climáticos operacionales no puede descansar exclusivamente en el ordenamiento ciego de una métrica puntual sobre estaciones de valle (<i>Paradoja de la Validación Cruzada</i>; Daly, 2006; Hofstra et al., 2008), sino en un <b>protocolo jerárquico en dos etapas</b>: "
+        "<b>(1) Filtro de Admisibilidad Climatológica</b>, que descarta de entrada los esquemas isotrópicos puros de Inverso de la Distancia (<code>EXP_R01</code>, <code>EXP_R02</code>, <code>EXP_R01_v3</code>, <code>EXP_R02_v3</code>, <code>EXP_TX12</code>, <code>EXP_TN12</code>) por generar artefactos concéntricos de 'ojo de buey' (&nabla;<i>Z</i>(<b>x</b><sub>i</sub>) = 0 y halos de falsa lluvia), así como las Líneas Base 2D sin DEM en la fusión térmica (<code>EXP_TX01</code>, <code>EXP_TN01</code>) por violar el gradiente adiabático vertical (&Gamma; = &minus;&part;<i>T</i>/&part;<i>z</i> &approx; &minus;6.5 °C/km) en cumbres desprovistas de estaciones, y los modelos con desequilibrio volumétrico severo (|PBIAS| &gt; 6.5%); "
+        "y <b>(2) Ranking Multicriterio Ortogonal</b> sobre las <b>58 configuraciones evaluadas (1991–2020)</b>, formalizando el <b>Top 3 oficial por variable y versión de satélite</b>:",
         body_style,
     ))
     story.append(Spacer(1, 2))
 
     th_fin = [
-        Paragraph("Variable Climática", th_style),
-        Paragraph("Top 3 Oficial Recomendado", th_style),
+        Paragraph("Variable / Satélite", th_style),
+        Paragraph("Top 3 Climatológico Oficial y Controles Excluidos", th_style),
         Paragraph("Familia Metodológica", th_style),
-        Paragraph("Métricas Clave (Validación Ciega)", th_style),
+        Paragraph("Métricas Clave (29 Estaciones Holdout)", th_style),
         Paragraph("Justificación Climatológica y Estadística Regional", th_style),
     ]
     rows_fin = [
         [
-            Paragraph("<b>Precipitación Diaria</b>", td_bold),
-            Paragraph("<b>Top 1: EXP_R11_Shepard_Median_Coarse<br/>Top 2: EXP_R15_Shepard_RnoR_Smooth<br/>Top 3: EXP_R12_Shepard_Local_Orn</b>", td_lb_winner),
-            Paragraph("SBA Multiescala + Shepard Modificado (Desagrupamiento angular libre de ojos de buey)", td_style),
-            Paragraph("• <b>R11 (Top 1):</b> GSS 0.547, KGE <b>0.447</b>, ETS <b>0.361</b>, HSS <b>0.517</b><br/>• <b>R15 (Top 2):</b> GSS 0.544, KGE 0.431, PBIAS <b>+1.02%</b><br/>• <b>R12 (Top 3):</b> PBIAS <b>+0.22%</b>, FAR <b>0.298</b><br/>• <b>Ref. EXP_R00 (Crudo):</b> GSS 0.449, KGE 0.315", td_style),
-            Paragraph("Supera en <b>+41.9% el KGE</b> de la malla sin corregir (<code>EXP_R00</code>) y elimina los artefactos concéntricos ('ojos de buey') del IDW isotrópico (<code>EXP_R02</code>) mediante apantallamiento angular de Shepard, logrando la máxima destreza categórica (ETS/HSS) y un balance hídrico casi perfecto.", td_style),
+            Paragraph("<b>Precipitación Diaria<br/>(CHIRPS v2.0)</b>", td_bold),
+            Paragraph("<b>Top 1: EXP_R11_Shepard_Median_Coarse<br/>Top 2: EXP_R15_Shepard_RnoR_Smooth<br/>Top 3: EXP_R12_Shepard_Local_Orn</b><br/><font size=5.4 color='#991B1B'><i>Excluidos: R02 y R01 (Ojos de buey IDW)</i></font>", td_lb_winner),
+            Paragraph("SBA Multiescala + Shepard Modificado (Apantallamiento angular 1&minus;cos&theta; libre de ojos de buey)", td_style),
+            Paragraph("• <b>R11 (Top 1):</b> GSS 0.547, KGE <b>0.447</b>, ETS <b>0.361</b>, HSS <b>0.517</b>, FAR 0.305<br/>• <b>R15 (Top 2):</b> GSS 0.544, KGE 0.431, PBIAS <b>+1.02%</b>, ETS 0.354<br/>• <b>R12 (Top 3):</b> GSS 0.538, PBIAS <b>+0.22%</b>, FAR <b>0.298</b><br/>• <b>Ref. EXP_R00 (Crudo v2):</b> GSS 0.449, KGE 0.315, RMSE 13.35", td_style),
+            Paragraph("Supera en <b>+41.9% el KGE</b> de la malla sin corregir (<code>EXP_R00</code>) y elimina los artefactos concéntricos ('ojos de buey') del IDW isotrópico (<code>EXP_R02</code>, FAR=0.328), logrando la máxima destreza categórica (ETS=0.361) y cierre de balance hídrico (+0.22% a +2.52%).", td_style),
         ],
         [
-            Paragraph("<b>Temperatura Máxima (Tmax)</b>", td_bold),
-            Paragraph("<b>Top 1: EXP_TX11_RK_Barnes_Hybrid<br/>Top 2: EXP_TX10_QM_Empirical_ECDF<br/>Top 3: EXP_TX04_RK_FullTopography_NN3D</b>", td_lb_winner),
-            Paragraph("Regression Kriging (DEM) + Filtro Gaussiano de Barnes / QM Empírico ECDF", td_style),
-            Paragraph("• <b>TX11 (Top 1):</b> GSS 0.693, KGE <b>0.690</b>, RMSE 2.09 °C<br/>• <b>TX10 (Top 2):</b> GSS 0.682, RMSE <b>2.07 °C</b>, KGE 0.665<br/>• <b>TX04 (Top 3):</b> GSS 0.675, RMSE 2.08 °C, KGE 0.651<br/>• <b>Ref. EXP_TX00 (Crudo):</b> GSS 0.619, KGE 0.559", td_style),
-            Paragraph("Incrementa en <b>+23.4% el KGE</b> sobre la malla sin corregir (<code>EXP_TX00</code>), conserva el gradiente adiabático (&part;<i>T</i>/&part;<i>z</i> &approx; -6.5 °C/km) en cumbres sin estaciones (omitido por <code>EXP_TX01</code>) y suaviza anomalías costeras con Barnes sin ojos de buey.", td_style),
+            Paragraph("<b>Precipitación Diaria<br/>(CHIRPS v3.0)</b>", td_bold),
+            Paragraph("<b>Top 1: EXP_R08_Shepard_Complex_Relief_v3<br/>Top 2: EXP_R11_Shepard_Median_Coarse_v3<br/>Top 3: EXP_R09_Spheremap_Trans_Caribe_v3</b><br/><font size=5.4 color='#991B1B'><i>Excluidos: R02_v3/R01_v3 (IDW); R15_v3/R12_v3 (PBIAS &lt; &minus;7%)</i></font>", td_lb_winner),
+            Paragraph("SBA Multiescala + Shepard Modificado / Spheremap Esférico (Radio sinóptico 1.5° + RnoR estándar)", td_style),
+            Paragraph("• <b>R08_v3 (Top 1):</b> GSS <b>0.581 (#1)</b>, KGE <b>0.497</b> (Med. <b>0.518</b>), RMSE <b>11.83</b>, PBIAS <b>&minus;0.28%</b><br/>• <b>R11_v3 (Top 2):</b> GSS 0.574, ETS <b>0.378 (#1)</b>, HSS <b>0.537 (#1)</b>, PBIAS <b>&minus;0.18%</b><br/>• <b>R09_v3 (Top 3):</b> GSS 0.559, KGE 0.476 (Med. 0.493), FAR 0.302<br/>• <b>Ref. EXP_R00_v3 (Crudo v3):</b> GSS 0.475, KGE 0.349, FAR 0.428", td_style),
+            Paragraph("<b>CHIRPS v3.0 supera a v2.0 en 15 de 16 configuraciones.</b> La máscara <code>RnoR</code> depura la llovizna nativa de v3.0 (FAR cae de 0.428 a 0.301), mientras <code>EXP_R08_v3</code> y <code>EXP_R11_v3</code> aprovechan su alta correlación ($r=0.538$) cerrando el balance hídrico en &minus;0.18% a &minus;0.28% sin ojos de buey.", td_style),
         ],
         [
-            Paragraph("<b>Temperatura Mínima (Tmin)</b>", td_bold),
-            Paragraph("<b>Top 1: EXP_TN10_QM_Empirical_ECDF<br/>Top 2: EXP_TN04_RK_FullTopography_NN3D<br/>Top 3: EXP_TN08 / EXP_TN11</b>", td_lb_winner),
-            Paragraph("RK (DEM + Pendiente) + Quantile Mapping Empírico (NN-3D) / Barnes", td_style),
-            Paragraph("• <b>TN10 (Top 1):</b> GSS <b>0.613</b>, RMSE <b>1.88 °C</b>, MAE <b>1.53 °C</b><br/>• <b>TN04 (Top 2):</b> GSS 0.593, KGE 0.533, RMSE 2.01 °C<br/>• <b>TN08/11 (Top 3):</b> GSS 0.587/0.572, RMSE <b>2.01 °C</b><br/>• <b>Ref. EXP_TN00 (Crudo):</b> RMSE 3.25 °C, PBIAS +15.85%", td_style),
-            Paragraph("Ganador simultáneo estadístico y climatológico: reduce en <b>-1.37 °C (-42.2%) el RMSE</b> respecto a la malla sin corregir (<code>EXP_TN00</code>) y supera directamente a la Línea Base 2D (<code>EXP_TN01</code>, 2.20 °C), resolviendo inversiones térmicas y pozas frías (<i>cold-air pooling</i>).", td_style),
+            Paragraph("<b>Temperatura Máxima<br/>(CHIRTS Tmax)</b>", td_bold),
+            Paragraph("<b>Top 1: EXP_TX11_RK_Barnes_Hybrid<br/>Top 2: EXP_TX10_QM_Empirical_ECDF<br/>Top 3: EXP_TX04_RK_FullTopography_NN3D</b><br/><font size=5.4 color='#991B1B'><i>Excluidos: TX01 (Sin DEM en Paso 5 + IDW) y TX12 (IDW)</i></font>", td_lb_winner),
+            Paragraph("Regression Kriging (DEM + Pendiente/Aspect) + Filtro Gaussiano de Barnes / QM Empírico ECDF con NN-3D", td_style),
+            Paragraph("• <b>TX11 (Top 1):</b> GSS 0.693, KGE <b>0.690 (#1)</b> (Med. <b>0.707</b>), RMSE 2.09 °C, PBIAS +1.35%<br/>• <b>TX10 (Top 2):</b> GSS 0.682, RMSE <b>2.07 °C (#1 RK)</b>, MAE <b>1.71 °C</b>, KGE 0.665<br/>• <b>TX04 (Top 3):</b> GSS 0.675, RMSE 2.08 °C, MAE 1.72 °C, KGE 0.651<br/>• <b>Ref. EXP_TX00 (Crudo):</b> GSS 0.619, KGE 0.559, RMSE 2.18 °C", td_style),
+            Paragraph("Incrementa en <b>+23.4% el KGE</b> sobre la malla sin corregir (<code>EXP_TX00</code>), conserva el gradiente adiabático (&part;<i>T</i>/&part;<i>z</i> &approx; &minus;6.5 °C/km) en cumbres sin estaciones (violado por <code>EXP_TX01</code>) y suaviza anomalías costeras con Barnes sin ojos de buey.", td_style),
+        ],
+        [
+            Paragraph("<b>Temperatura Mínima<br/>(CHIRTS Tmin)</b>", td_bold),
+            Paragraph("<b>Top 1: EXP_TN10_QM_Empirical_ECDF<br/>Top 2: EXP_TN04_RK_FullTopography_NN3D<br/>Top 3: EXP_TN08 / EXP_TN11</b><br/><font size=5.4 color='#991B1B'><i>Excluidos: TN01 (Sin DEM en Paso 5 + IDW) y TN12 (IDW)</i></font>", td_lb_winner),
+            Paragraph("RK (DEM + Pendiente + Aspect) + Quantile Mapping Empírico (NN-3D) / Barnes", td_style),
+            Paragraph("• <b>TN10 (Top 1):</b> GSS <b>0.613 (#1)</b>, RMSE <b>1.88 °C (#1)</b>, MAE <b>1.53 °C (#1)</b>, KGE 0.544<br/>• <b>TN04 (Top 2):</b> GSS 0.593, KGE 0.533, RMSE 2.01 °C, MAE 1.64 °C<br/>• <b>TN08/11 (Top 3):</b> GSS 0.587/0.572, KGE Med. <b>0.603</b>, RMSE <b>2.01 °C</b><br/>• <b>Ref. EXP_TN00 (Crudo):</b> GSS 0.448, RMSE 3.25 °C, PBIAS +15.85%", td_style),
+            Paragraph("Ganador simultáneo estadístico y climatológico: reduce en <b>&minus;1.37 °C (&minus;42.2%) el RMSE</b> respecto a la malla sin corregir (<code>EXP_TN00</code>) y supera directamente a la Línea Base 2D (<code>EXP_TN01</code>, 2.20 °C), resolviendo inversiones térmicas y pozas frías (<i>cold-air pooling</i>).", td_style),
         ],
     ]
-    t_fin = Table([th_fin] + rows_fin, colWidths=[1.10 * inch, 1.60 * inch, 1.50 * inch, 1.35 * inch, 1.95 * inch])
+    t_fin = Table([th_fin] + rows_fin, colWidths=[1.05 * inch, 1.65 * inch, 1.40 * inch, 1.45 * inch, 1.95 * inch])
     t_fin.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), PRIMARY),
         ("ALIGN", (0, 0), (-1, 0), "CENTER"),
@@ -1546,19 +1682,95 @@ def generate_experiments_pdf(
     story.append(t_fin)
     story.append(Spacer(1, 3))
 
-    # SUBSECCIÓN 9.1: SENSIBILIDAD AL RECORTE DEL DOMINIO ESPACIAL (RONDA 1 VS RONDA 2)
-    story.append(Paragraph("9.1. Conclusión Metodológica: Impacto del Recorte del Dominio Espacial (Macro-Dominio vs. Dominio Centroamérica)", h2_style))
+    # TABLA CONSOLIDADA DE MÉTRICAS NUMÉRICAS DEL TOP 3 DE CADA SUITE (12 MODELOS SELECCIONADOS + 4 CONTROLES CRUDOS)
+    story.append(Paragraph("9.1. Tabla Maestra Consolidada de Resultados: Top 3 Climatológico y Control 00 por Variable (Dominio Centroamérica)", h2_style))
+    th_top3_all = [
+        Paragraph("Suite / Satélite", th_lb),
+        Paragraph("Posición", th_lb),
+        Paragraph("ID Experimento", th_lb),
+        Paragraph("GSS", th_lb),
+        Paragraph("KGE Media", th_lb),
+        Paragraph("KGE Med.", th_lb),
+        Paragraph("Pearson r", th_lb),
+        Paragraph("RMSE", th_lb),
+        Paragraph("MAE", th_lb),
+        Paragraph("PBIAS", th_lb),
+        Paragraph("FAR", th_lb),
+        Paragraph("ETS", th_lb),
+        Paragraph("HSS", th_lb),
+    ]
+    rows_top3_all_data = [
+        ("Lluvia CHIRPS v2.0", "Top 1", "EXP_R11_Shepard_Median_Coarse", "0.547", "0.447", "0.429", "0.513", "12.53 mm", "5.74 mm", "+2.52%", "0.305", "0.361", "0.517", True),
+        ("Lluvia CHIRPS v2.0", "Top 2", "EXP_R15_Shepard_RnoR_Smooth", "0.544", "0.431", "0.396", "0.504", "12.65 mm", "5.79 mm", "+1.02%", "0.306", "0.354", "0.510", False),
+        ("Lluvia CHIRPS v2.0", "Top 3", "EXP_R12_Shepard_Local_Orn", "0.538", "0.421", "0.399", "0.489", "13.00 mm", "5.90 mm", "+0.22%", "0.298", "0.346", "0.502", False),
+        ("Lluvia CHIRPS v2.0", "Control 00", "EXP_R00_Raw_CHIRPS (Sin corregir)", "0.449", "0.315", "0.312", "0.382", "13.35 mm", "6.46 mm", "-2.27%", "0.362", "0.263", "0.407", False),
+        ("Lluvia CHIRPS v3.0", "Top 1", "EXP_R08_Shepard_Complex_Relief_v3", "0.581", "0.497", "0.518", "0.538", "11.83 mm", "5.51 mm", "-0.28%", "0.307", "0.368", "0.527", True),
+        ("Lluvia CHIRPS v3.0", "Top 2", "EXP_R11_Shepard_Median_Coarse_v3", "0.574", "0.473", "0.466", "0.534", "11.89 mm", "5.49 mm", "-0.18%", "0.301", "0.378", "0.537", False),
+        ("Lluvia CHIRPS v3.0", "Top 3", "EXP_R09_Spheremap_Trans_Caribe_v3", "0.559", "0.476", "0.493", "0.514", "12.66 mm", "5.80 mm", "+1.82%", "0.302", "0.357", "0.516", False),
+        ("Lluvia CHIRPS v3.0", "Control 00", "EXP_R00_Raw_CHIRPS_v3 (Sin corregir)", "0.475", "0.349", "0.352", "0.465", "11.82 mm", "6.02 mm", "+3.94%", "0.428", "0.261", "0.407", False),
+        ("Tmax CHIRTS-ERA5", "Top 1", "EXP_TX11_RK_Barnes_Hybrid", "0.693", "0.690", "0.707", "0.743", "2.09 °C", "1.72 °C", "+1.35%", "—", "—", "—", True),
+        ("Tmax CHIRTS-ERA5", "Top 2", "EXP_TX10_QM_Empirical_ECDF", "0.682", "0.665", "0.673", "0.742", "2.07 °C", "1.71 °C", "+1.67%", "—", "—", "—", False),
+        ("Tmax CHIRTS-ERA5", "Top 3", "EXP_TX04_RK_FullTopography_NN3D", "0.675", "0.651", "0.651", "0.740", "2.08 °C", "1.72 °C", "+1.97%", "—", "—", "—", False),
+        ("Tmax CHIRTS-ERA5", "Control 00", "EXP_TX00_Raw_CHIRTS (Sin corregir)", "0.619", "0.559", "0.580", "0.692", "2.18 °C", "1.79 °C", "+1.67%", "—", "—", "—", False),
+        ("Tmin CHIRTS-ERA5", "Top 1", "EXP_TN10_QM_Empirical_ECDF", "0.613", "0.544", "0.600", "0.654", "1.88 °C", "1.53 °C", "+4.46%", "—", "—", "—", True),
+        ("Tmin CHIRTS-ERA5", "Top 2", "EXP_TN04_RK_FullTopography_NN3D", "0.593", "0.533", "0.569", "0.633", "2.01 °C", "1.64 °C", "+5.74%", "—", "—", "—", False),
+        ("Tmin CHIRTS-ERA5", "Top 3A / 3B", "EXP_TN08_Aspect / EXP_TN11_Barnes", "0.587", "0.527", "0.603", "0.626", "2.01 °C", "1.61 °C", "+3.99%", "—", "—", "—", False),
+        ("Tmin CHIRTS-ERA5", "Control 00", "EXP_TN00_Raw_CHIRTS (Sin corregir)", "0.448", "0.436", "0.494", "0.571", "3.25 °C", "2.93 °C", "+15.85%", "—", "—", "—", False),
+    ]
+    t_top3_rows = [th_top3_all]
+    top1_row_idxs = []
+    for idx, r_t in enumerate(rows_top3_all_data, start=1):
+        is_t1 = r_t[-1]
+        c_style = td_lb_winner if is_t1 else td_lb
+        t_top3_rows.append([
+            Paragraph(f"<b>{r_t[0]}</b>", c_style if is_t1 else td_lb_bold),
+            Paragraph(f"<b>{r_t[1]}</b>", c_style if is_t1 else td_lb_bold),
+            Paragraph(r_t[2], c_style),
+            Paragraph(r_t[3], c_style),
+            Paragraph(r_t[4], c_style),
+            Paragraph(r_t[5], td_lb),
+            Paragraph(r_t[6], td_lb),
+            Paragraph(r_t[7], c_style),
+            Paragraph(r_t[8], td_lb),
+            Paragraph(r_t[9], td_lb),
+            Paragraph(r_t[10], td_lb),
+            Paragraph(r_t[11], c_style),
+            Paragraph(r_t[12], td_lb),
+        ])
+        if is_t1:
+            top1_row_idxs.append(idx)
+
+    t_top3_table = Table(t_top3_rows, colWidths=[0.88 * inch, 0.48 * inch, 1.48 * inch, 0.38 * inch, 0.44 * inch, 0.42 * inch, 0.42 * inch, 0.50 * inch, 0.48 * inch, 0.46 * inch, 0.36 * inch, 0.36 * inch, 0.36 * inch])
+    t_top3_cmds = [
+        ("BACKGROUND", (0, 0), (-1, 0), SECONDARY),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("GRID", (0, 0), (-1, -1), 0.4, BORDER_COLOR),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHT_BG]),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.0),
+        ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 1.5),
+    ]
+    for r_i in top1_row_idxs:
+        t_top3_cmds.append(("BACKGROUND", (0, r_i), (-1, r_i), colors.HexColor("#D1FAE5")))
+    t_top3_table.setStyle(TableStyle(t_top3_cmds))
+    story.append(t_top3_table)
+    story.append(Spacer(1, 3))
+
+    # SUBSECCIÓN 9.2: SENSIBILIDAD AL RECORTE DEL DOMINIO ESPACIAL (RONDA 1 VS RONDA 2)
+    story.append(Paragraph("9.2. Conclusión Metodológica: Impacto del Recorte del Dominio Espacial (Macro-Dominio vs. Dominio Centroamérica)", h2_style))
     story.append(Paragraph(
         "La comparación entre la <b>Ronda 1 (malla macro-regional completa CA+Caribe)</b> y la <b>Ronda 2 (malla recortada exclusivamente al istmo centroamericano)</b> constituye una prueba empírica directa del principio de <b>estacionariedad regional en geoestadística climática</b> (Cressie, 1993; Goovaerts, 2000; Daly et al., 2008):<br/>"
-        "• <b>1. Eliminación de la inflación de variogramas y deriva sinóptica:</b> Al recortar los sectores oceánicos y del Caribe oriental, la longitud de la diagonal de la malla (<code>maxdist</code> en <code>automap::autofitVariogram</code>) y las regresiones espaciales se ajustan exclusivamente sobre la fisiografía centroamericana. En precipitación, esto elevó el KGE del Top 3 de Shepard de <b>0.372–0.379 (Ronda 1) a 0.421–0.447 (Ronda 2, +18%)</b>, mejoró el ETS de 0.321–0.329 a <b>0.346–0.361</b> y redujo el sesgo volumétrico de &minus;4.39%/&minus;6.70% a <b>+0.22%/+1.02%</b>.<br/>"
+        "• <b>1. Eliminación de la inflación de variogramas y deriva sinóptica:</b> Al recortar los sectores oceánicos y del Caribe oriental, la longitud de la diagonal de la malla (<code>maxdist</code> en <code>automap::autofitVariogram</code>) y las regresiones espaciales se ajustan exclusivamente sobre la fisiografía centroamericana. En precipitación, esto elevó el KGE del Top 3 de Shepard de <b>0.372–0.379 (Ronda 1) a 0.421–0.447 (Ronda 2 CHIRPS v2.0, +18%)</b> y hasta <b>0.473–0.497 con CHIRPS v3.0</b>, mejoró el ETS a <b>0.361–0.378</b> y redujo el sesgo volumétrico a <b>&minus;0.18%/+1.02%</b>.<br/>"
         "• <b>2. Estabilización de distribuciones y pendientes térmicas en T<sub>mín</sub>:</b> En el dominio acotado a Centroamérica, los modelos de <i>Regression Kriging</i> nocturnos con pendiente y orientación mejoraron sustancialmente su precisión: <code>EXP_TN10</code> redujo su RMSE de 1.92 °C a <b>1.88 °C</b> y <code>EXP_TN04</code> / <code>EXP_TN08</code> redujeron su RMSE de 2.19–2.30 °C a <b>2.01–2.04 °C</b>.<br/>"
-        "• <b>3. Invarianza y robustez del Top 3 seleccionado:</b> En ambas configuraciones de dominio, las familias ganadoras permanecen invariantes (<b>Shepard Modificado [<code>R11</code>, <code>R15</code>, <code>R12</code>]</b> en lluvia; <b>RK + Barnes [<code>TX11</code>] y QM Empírico [<code>TX10</code>]</b> en <i>T<sub>máx</sub></i>; y <b>QM Empírico + NN-3D [<code>TN10</code>] junto con RK + NN-3D [<code>TN04</code>]</b> en <i>T<sub>mín</sub></i>), demostrando que la selección responde a mecanismos climatológicos reales del istmo y no a artefactos del borde de la malla. En consecuencia, <b>toda corrida de producción debe ejecutarse sobre dominios recortados a cada unidad fisiográfica homogénea (<code>--region ca</code> y <code>--region rd</code> por separado)</b>.",
+        "• <b>3. Invarianza y robustez del Top 3 seleccionado:</b> En todas las configuraciones de dominio y versión satelital, las familias ganadoras permanecen invariantes (<b>Shepard Modificado / Spheremap [<code>R08</code>, <code>R11</code>, <code>R15</code>, <code>R12</code>, <code>R09</code>]</b> en lluvia; <b>RK + Barnes [<code>TX11</code>] y QM Empírico [<code>TX10</code>]</b> en <i>T<sub>máx</sub></i>; y <b>QM Empírico + NN-3D [<code>TN10</code>] junto con RK + NN-3D [<code>TN04</code>]</b> en <i>T<sub>mín</sub></i>), demostrando que la selección responde a mecanismos climatológicos reales del istmo y no a artefactos del borde de la malla. En consecuencia, <b>toda corrida de producción debe ejecutarse sobre dominios recortados a cada unidad fisiográfica homogénea (<code>--region ca</code> y <code>--region rd</code> por separado)</b>.",
         body_style,
     ))
     story.append(Spacer(1, 2))
 
-    # SUBSECCIÓN 9.2: ANÁLISIS PROSPECTIVO PARA REPÚBLICA DOMINICANA
-    story.append(Paragraph("9.2. Análisis Prospectivo: ¿Esperaríamos los Mismos Resultados en República Dominicana?", h2_style))
+    # SUBSECCIÓN 9.3: ANÁLISIS PROSPECTIVO PARA REPÚBLICA DOMINICANA
+    story.append(Paragraph("9.3. Análisis Prospectivo: ¿Esperaríamos los Mismos Resultados en República Dominicana?", h2_style))
     story.append(Paragraph(
         "Dado que las simulaciones para <b>República Dominicana</b> están programadas para la siguiente fase operativa y no han sido ejecutadas aún, cabe realizar una extrapolación científica basada en los principios termodinámicos identificados:<br/><br/>"
         "• <b>Precipitación Diaria:</b> Sí se anticipa una superioridad conceptual de Shepard Modificado y la máscara RnoR suave (EXP_R15). Al igual que en Centroamérica, República Dominicana posee un marcado contraste barlovento/sotavento (vertiente norte húmeda por alisios vs sombra de lluvia severa en el Valle de Azua y San Juan). Sin embargo, al tratarse de un dominio insular marítimo cerrado, los métodos de distancia esférica sobre el mar (<b>Spheremap, EXP_R14</b>) y la contención de malla gruesa oceánica (<code>addCoarseGrid</code>) podrían mostrar un peso relativo aún más elevado para evitar fugas del gradiente hacia el mar.<br/><br/>"
