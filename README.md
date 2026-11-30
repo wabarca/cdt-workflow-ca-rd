@@ -371,6 +371,13 @@ python launcher/experiment_runner.py --suite all --region rd --cores 18
 # 7. Regenerar reporte de benchmark, figuras de alta resolución (300 DPI) y dashboard HTML
 python launcher/experiment_runner.py --benchmark --region ca
 python launcher/experiment_runner.py --benchmark --region rd
+
+# 8. Ejecución Operativa / Producción (--production: usa el 100% de las estaciones sin exclusión holdout)
+#    Los productos NetCDF 3D CF-1.8 finales se guardan en output/production_ca/<EXP_ID>/ (o output/production_rd/<EXP_ID>/)
+python launcher/experiment_runner.py --config config/experiments_rainfall/exp_R11_Shepard_Median_Coarse.yaml --region ca --chirps-version v2 --production
+python launcher/experiment_runner.py --config config/experiments_rainfall/exp_R08_Shepard_Complex_Relief.yaml --region ca --chirps-version v3 --production
+python launcher/experiment_runner.py --config config/experiments_tmax/exp_TX11_RK_Barnes_Hybrid.yaml --region ca --production
+python launcher/experiment_runner.py --config config/experiments_tmin/exp_TN10_QM_Empirical_ECDF.yaml --region ca --production
 ```
 
 > **Evaluación Automática del Control `EXP_00` y Benchmark:** Al iniciar cualquier suite (`rainfall`, `tmax`, `tmin` o `all`), el orquestador evalúa automáticamente en primer lugar la rejilla satelital original sin corregir (`EXP_R00_Raw_CHIRPS`, `EXP_TX00_Raw_CHIRTS` o `EXP_TN00_Raw_CHIRTS`) contra las 29 estaciones de validación ciega (*holdout*), ejecuta los experimentos de CDT y finalmente compila el reporte de benchmark y el dashboard HTML (`output/benchmark_<region>/benchmark_report.html`).

@@ -1710,8 +1710,8 @@ def main() -> None:
         res = runner.run_all_experiments(force=args.force)
         all_summaries.extend(res)
 
-    # Auto-generate benchmark report if any experiments completed
-    if all_summaries:
+    # Auto-generate benchmark report if any experiments completed (skip in production mode)
+    if all_summaries and not args.production:
         try:
             from launcher.benchmark_reporter import run_full_benchmark_suite
             run_full_benchmark_suite(

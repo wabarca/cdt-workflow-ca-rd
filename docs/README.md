@@ -28,10 +28,17 @@ python launcher/experiment_runner.py --suite tmin     --region ca --cores 18   #
 # 3. Ejecutar corrida en lote completa (42 configuraciones: 3 Controles EXP_00 + 39 Experimentos CDT, 1991–2020):
 python launcher/experiment_runner.py --suite all      --region ca --cores 18   # 42 configuraciones (~92.4 h)
 
-# 4. Ejecutar un experimento individual:
-python launcher/experiment_runner.py --config config/experiments_rainfall/EXP_R15_Shepard_RnoR_Smooth.yaml --region ca --cores 18
+# 4. Ejecutar un experimento individual (modo evaluación con holdout):
+python launcher/experiment_runner.py --config config/experiments_rainfall/exp_R15_Shepard_RnoR_Smooth.yaml --region ca --cores 18
 
-# 5. Regenerar el dashboard de benchmark (figuras a 300 DPI + reporte HTML):
+# 5. Ejecutar en Modo Operativo / Producción (--production: asimila el 100% de las estaciones sin exclusión holdout):
+#    Salidas guardadas en output/production_ca/<EXP_ID>/ (o output/production_rd/<EXP_ID>/) y bitácoras en logs/production_<region>/
+python launcher/experiment_runner.py --config config/experiments_rainfall/exp_R11_Shepard_Median_Coarse.yaml --region ca --chirps-version v2 --production
+python launcher/experiment_runner.py --config config/experiments_rainfall/exp_R08_Shepard_Complex_Relief.yaml --region ca --chirps-version v3 --production
+python launcher/experiment_runner.py --config config/experiments_tmax/exp_TX11_RK_Barnes_Hybrid.yaml         --region ca --production
+python launcher/experiment_runner.py --config config/experiments_tmin/exp_TN10_QM_Empirical_ECDF.yaml        --region ca --production
+
+# 6. Regenerar el dashboard de benchmark (figuras a 300 DPI + reporte HTML + CSV por estación):
 python launcher/experiment_runner.py --benchmark --region ca
 ```
 

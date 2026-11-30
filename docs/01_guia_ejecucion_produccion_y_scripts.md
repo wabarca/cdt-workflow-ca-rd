@@ -19,12 +19,32 @@ python launcher/experiment_runner.py --suite tmin     --cores 18   # 12 Experime
 # 3. Ejecutar la batería completa de los 39 experimentos:
 python launcher/experiment_runner.py --suite all      --cores 18   # 39 Experimentos en lote continuo (~92.4 h)
 
-# 4. Ejecutar un experimento individual de producción:
-python launcher/experiment_runner.py --config config/experiments_rainfall/EXP_R15_Shepard_RnoR_Smooth.yaml --cores 18
+# 4. Ejecutar un experimento individual en modo evaluación (con partición holdout):
+python launcher/experiment_runner.py --config config/experiments_rainfall/exp_R15_Shepard_RnoR_Smooth.yaml --region ca --cores 18
 
-# 5. Generar el reporte consolidado de resultados en PDF:
+# 5. Ejecutar en Modo Operativo / Producción (--production, 100% de estaciones sin exclusión holdout):
+python launcher/experiment_runner.py --config config/experiments_rainfall/exp_R11_Shepard_Median_Coarse.yaml --region ca --chirps-version v2 --production
+python launcher/experiment_runner.py --config config/experiments_rainfall/exp_R08_Shepard_Complex_Relief.yaml --region ca --chirps-version v3 --production
+python launcher/experiment_runner.py --config config/experiments_tmax/exp_TX11_RK_Barnes_Hybrid.yaml --region ca --production
+python launcher/experiment_runner.py --config config/experiments_tmin/exp_TN10_QM_Empirical_ECDF.yaml --region ca --production
+
+# 6. Generar el dashboard HTML interactivo y el reporte consolidado en PDF:
+python launcher/experiment_runner.py --benchmark --region ca
 python launcher/generate_pdf.py
 ```
+
+### 1.1 Modo Operativo / Producción (`--production`: 100% de Estaciones y Rutas de Salida)
+
+Una vez seleccionados los experimentos ganadores en el benchmark, la generación del producto climático definitivo se realiza agregando la bandera **`--production`**:
+
+- **Asimilación del 100% de estaciones:** El orquestador desactiva automáticamente la lista de exclusión *holdout* (`validation_holdout_stations_*.csv`), omite la partición `station_split/` e integra la totalidad de las estaciones meteorológicas de la región en el cálculo de coeficientes de sesgo, desescalado orográfico y fusión espacial.
+- **Aislamiento de directorios de salida:** Para no alterar ni sobrescribir los resultados de validación cruzada (`output/experiments_<region>/`), todos los productos operativos se almacenan en directorios dedicados por región:
+  - **Centroamérica (`--region ca`):**
+    - Productos NetCDF 3D CF-1.8 y archivos `.zip`: `output/production_ca/<ID_EXPERIMENTO>/`
+    - Bitácoras de ejecución en R: `logs/production_ca/<ID_EXPERIMENTO>/`
+  - **República Dominicana (`--region rd`):**
+    - Productos NetCDF 3D CF-1.8 y archivos `.zip`: `output/production_rd/<ID_EXPERIMENTO>/`
+    - Bitácoras de ejecución en R: `logs/production_rd/<ID_EXPERIMENTO>/`
 
 ---
 
