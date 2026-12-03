@@ -20,7 +20,11 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from launcher.metrics import compute_categorical_metrics, compute_continuous_metrics
+from launcher.metrics import (
+    compute_categorical_metrics,
+    compute_continuous_metrics,
+    compute_distribution_metrics,
+)
 
 
 def normalize_id(val: Any) -> str:
@@ -302,39 +306,54 @@ def evaluate_netcdf_against_stations(
     # Format NetCDF time array to YYYYMMDD string format
     nc_times = pd.to_datetime(da[time_name].values).strftime("%Y%m%d")
 
+    lats_arr = da[lat_name].values
+    lons_arr = da[lon_name].values
+    ilats = [int(np.abs(lats_arr - lat).argmin()) for lat in lats]
+    ilons = [int(np.abs(lons_arr - lon).argmin()) for lon in lons]
+
+    # Load contiguous bounding box slice once (fast with chunked NetCDF4)
+    lat_min = max(0, min(ilats) - 1)
+    lat_max = min(len(lats_arr), max(ilats) + 2)
+    lon_min = max(0, min(ilons) - 1)
+    lon_max = min(len(lons_arr), max(ilons) + 2)
+    try:
+        sub_da = da.isel({lat_name: slice(lat_min, lat_max), lon_name: slice(lon_min, lon_max)}).load()
+        sub_vals = sub_da.values
+        # Identify axis order (time, lat, lon)
+        dims = list(sub_da.dims)
+        t_ax = dims.index(time_name)
+        y_ax = dims.index(lat_name)
+        x_ax = dims.index(lon_name)
+        if (t_ax, y_ax, x_ax) != (0, 1, 2):
+            sub_vals = np.moveaxis(sub_vals, [t_ax, y_ax, x_ax], [0, 1, 2])
+    except Exception:
+        sub_vals = None
+
+    def _is_invalid_series(s):
+        v = s[np.isfinite(s)]
+        return len(v) == 0 or np.all(v <= -50.0) or np.all(v == -99.0)
+
     results_per_stn: List[Dict[str, Any]] = []
 
-    for stn_id, stn_lon, stn_lat, stn_elev in zip(station_ids, lons, lats, elevs):
-        # Extract nearest grid cell
-        try:
-            point_series = da.sel(
-                {lon_name: stn_lon, lat_name: stn_lat},
-                method="nearest"
-            ).values
-        except Exception:
-            # Fallback indexer
-            lats_arr = da[lat_name].values
-            lons_arr = da[lon_name].values
-            ilat = np.abs(lats_arr - stn_lat).argmin()
-            ilon = np.abs(lons_arr - stn_lon).argmin()
+    for idx, (stn_id, stn_lon, stn_lat, stn_elev) in enumerate(zip(station_ids, lons, lats, elevs)):
+        ilat = ilats[idx]
+        ilon = ilons[idx]
+        if sub_vals is not None:
+            point_series = sub_vals[:, ilat - lat_min, ilon - lon_min]
+        else:
             point_series = da.isel({lat_name: ilat, lon_name: ilon}).values
 
         # If nearest point has only missing/ocean data, search 3x3 local neighborhood (e.g. coastal stations)
-        def _is_invalid_series(s):
-            v = s[np.isfinite(s)]
-            return len(v) == 0 or np.all(v <= -50.0) or np.all(v == -99.0)
-
         if _is_invalid_series(point_series):
-            lats_arr = da[lat_name].values
-            lons_arr = da[lon_name].values
-            ilat = int(np.abs(lats_arr - stn_lat).argmin())
-            ilon = int(np.abs(lons_arr - stn_lon).argmin())
             for dlat in (-1, 0, 1):
                 found_valid = False
                 for dlon in (-1, 0, 1):
                     nlat, nlon = ilat + dlat, ilon + dlon
                     if 0 <= nlat < len(lats_arr) and 0 <= nlon < len(lons_arr):
-                        cand_s = da.isel({lat_name: nlat, lon_name: nlon}).values
+                        if sub_vals is not None and lat_min <= nlat < lat_max and lon_min <= nlon < lon_max:
+                            cand_s = sub_vals[:, nlat - lat_min, nlon - lon_min]
+                        else:
+                            cand_s = da.isel({lat_name: nlat, lon_name: nlon}).values
                         if not _is_invalid_series(cand_s):
                             point_series = cand_s
                             found_valid = True
@@ -364,6 +383,7 @@ def evaluate_netcdf_against_stations(
 
         cont_m = compute_continuous_metrics(o_vals, s_vals)
         cat_m = compute_categorical_metrics(o_vals, s_vals, threshold=wet_threshold) if var_type in ("rainfall", "rain", "precip") else {}
+        dist_m = compute_distribution_metrics(o_vals, s_vals, var_type=var_type, wet_threshold=wet_threshold)
 
         stn_record = {
             "station_id": stn_id,
@@ -377,7 +397,16 @@ def evaluate_netcdf_against_stations(
             "rmse": cont_m["rmse"],
             "mae": cont_m["mae"],
             "pbias": cont_m["pbias"],
+            "mean_bias": dist_m["mean_bias"],
+            "r_spearman": dist_m["r_spearman"],
+            "var_bias": dist_m["var_bias"],
+            "std_bias": dist_m["std_bias"],
+            "p10_bias": dist_m["p10_bias"],
+            "p90_bias": dist_m["p90_bias"],
+            "p95_bias": dist_m["p95_bias"],
         }
+        if "wet_days_bias" in dist_m:
+            stn_record["wet_days_bias"] = dist_m["wet_days_bias"]
         if cat_m:
             stn_record.update({
                 "pod": cat_m["pod"],

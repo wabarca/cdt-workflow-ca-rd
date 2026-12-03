@@ -110,6 +110,15 @@ $$\text{PBIAS} = 100 \times \frac{\sum_{t=1}^T (S_t - O_t)}{\sum_{t=1}^T O_t}$$
 
 ---
 
+### 3.5. Coeficiente de Determinación ($R^2$)
+Cuantifica la proporción de la varianza temporal observada en la estación que es explicada linealmente por la serie reconstruida:
+
+$$R^2 = r^2 = \left( \frac{\sum_{t=1}^T (O_t - \mu_o)(S_t - \mu_s)}{\sqrt{\sum_{t=1}^T (O_t - \mu_o)^2} \sqrt{\sum_{t=1}^T (S_t - \mu_s)^2}} \right)^2$$
+
+* **Rango:** $[0, 1]$; Óptimo: $1.0$. No detecta sesgos aditivos ni multiplicativos, por lo que debe interpretarse junto con $\text{PBIAS}$, $\text{MAE}$ y $\text{RMSE}$.
+
+---
+
 ## 4. Formulación de Métricas Categóricas de Lluvia (Matriz de Contingencia)
 
 Para la precipitación diaria, un modelo cuantitativo puede tener una correlación razonable pero fallar en predecir cuándo llueve y cuándo no. Para auditar esta capacidad, se aplica un umbral físico de lluvia cuantificable ($1.0\text{ mm/día}$) y se construye la matriz de contingencia diaria $2 \times 2$:
@@ -150,44 +159,32 @@ $$\text{HSS} = \frac{2(a \cdot d - b \cdot c)}{(a + c)(c + d) + (a + b)(b + d)}$
 
 * Rango: $[-\infty, 1]$; Óptimo: $1.0$. $\text{HSS} > 0.40$ representa una habilidad de discriminación sumamente alta.
 
+### 4.5. Índice de Sesgo de Frecuencia (FBI / *Frequency Bias Index*)
+Compara el número total de días en que la grilla reportó lluvia ($\ge 1.0\text{ mm}$) frente al número total de días lluviosos observados en la estación:
+
+$$\text{FBI} = \frac{a + b}{a + c}$$
+
+* Rango: $[0, +\infty)$; Óptimo: $1.0$.
+* $\text{FBI} > 1.0$: Sobreestimación de la frecuencia de días húmedos (exceso de falsas alarmas / lloviznas).
+* $\text{FBI} < 1.0$: Subestimación de la frecuencia de días húmedos (omisión de eventos).
+
 ---
 
-## 5. El Diagrama de Taylor: Síntesis Geométrica Tridimensional
+## 5. Síntesis Multiobjetivo (`Global Skill Score`), Admisibilidad y Diagramas de Caja
 
-El Diagrama de Taylor (Taylor, 2001) es una herramienta estándar en meteorología que grafica simultáneamente tres estadísticas clave en un plano polar:
+### 5.1. Índice Global de Habilidad (`Global Skill Score`, GSS)
+Para jerarquizar objetivamente los experimentos dentro de cada variable en el reporte extendido, se combina el desempeño en sincronía, eficiencia, error y sesgo en una puntuación única $\text{GSS} \in [0, 1]$:
 
-$${E'}^2 = \sigma_{\text{sim}}^2 + \sigma_{\text{obs}}^2 - 2 \sigma_{\text{sim}} \sigma_{\text{obs}} r$$
+* **Precipitación ($\text{CHIRPS v2.0}$ y $\text{v3.0}$):**
+  $$\text{GSS}_{\text{lluvia}} = 0.35\,\text{KGE} + 0.25\,r + 0.20\,\text{ETS} + 0.20\,\text{PBIAS}_{\text{score}}$$
+* **Temperatura ($T_{\max}$ y $T_{\min}$):**
+  $$\text{GSS}_{\text{temp}} = 0.40\,\text{KGE} + 0.30\,r + 0.15\,\text{nRMSE}_{\text{score}} + 0.15\,\text{PBIAS}_{\text{score}}$$
 
-Al normalizar las variables dividiendo por la desviación estándar observada $\sigma_{\text{obs}}$:
+donde $\text{nRMSE}_{\text{score}} = 1 - \text{RMSE}/\max(\text{RMSE})$ y $\text{PBIAS}_{\text{score}} = \max(0,\, 1 - |\text{PBIAS}|/50)$.
 
-$$\sigma^* = \frac{\sigma_{\text{sim}}}{\sigma_{\text{obs}}}, \quad E'^* = \frac{E'}{\sigma_{\text{obs}}}$$
-
-$${E'^*}^2 = {\sigma^*}^2 + 1 - 2 \sigma^* r$$
-
-```
-           Diagrama de Taylor Normalizado
-           r = 0.0          r = 0.5          r = 1.0
-             |                /                /
-             |               /                /
-     2.0 +   +             /                /
-         |    \           /                /
-         |     \         /                /
-     1.0 +      \       /                * (1.0, r=1) [OBSERVACIÓN]
-         |       \     /               / :
-         |        \   /              /   : Distancia = E'* (RMS centrado)
-     0.0 +---------+----------------+----+-- Radio = sigma*
-        0.0       0.5              1.0  1.5
-```
-
-1. **Coordenada Radial ($R = \sigma^*$):** Razón entre la desviación estándar simulada y la observada.
-   - Si $\sigma^* = 1.0$: La grilla reproduce exactamente la amplitud de la variabilidad observada.
-   - Si $\sigma^* < 1.0$: La grilla subestima la variabilidad (grilla excesivamente suavizada).
-   - Si $\sigma^* > 1.0$: La grilla sobreestima la variabilidad (grilla con ruido espurio).
-2. **Coordenada Angular ($\theta = \arccos(r)$):** El ángulo polar representa el coeficiente de correlación $r$:
-   - $\theta = 0^\circ \implies r = 1.0$.
-   - $\theta = 60^\circ \implies r = 0.5$.
-   - $\theta = 90^\circ \implies r = 0.0$.
-3. **Distancia al Punto de Referencia $(1.0, 0^\circ)$:** Representa directamente el **error cuadrático medio centrado ($E'^*$)**. El método óptimo es aquel cuyo punto en el diagrama cae más cerca del punto de referencia de las observaciones.
+### 5.2. Filtro de Admisibilidad Física y Visualización por Diagramas de Caja
+* **Admisibilidad:** Para la selección del ganador propuesto se excluyen los controles crudos (`EXP_*00`), las líneas base (`_Baseline`) y los esquemas **IDW isotrópicos puros** (`_IDW_`), ya que estos últimos producen artefactos concéntricos (*bull's-eyes*) alrededor de las estaciones.
+* **Diagramas de Caja (Cajas y Bigotes):** Cada métrica se representa entre experimentos mediante diagramas de caja sobre las estaciones *holdout*, mostrando cuartiles ($Q_1$, mediana, $Q_3$) y bigotes estándar de Tukey ($1.5 \times \text{IQR}$), con opción interactiva para mostrar u ocultar valores atípicos (*outliers*).
 
 ---
 

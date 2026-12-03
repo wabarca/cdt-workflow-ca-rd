@@ -145,6 +145,33 @@ def generate_static_html_dashboard(
 
     methodology_html = load_and_render_methodology_doc()
 
+    # Build interactive Plotly boxplot payloads for each variable suite
+    plotly_boxplots: Dict[str, List[Dict[str, Any]]] = {}
+    if df_stations is not None and not df_stations.empty:
+        from launcher.benchmark_metrics_dashboard import (
+            PRIMARY_RAIN_METRICS,
+            PRIMARY_TEMP_METRICS,
+            _build_plotly_boxplot_payload,
+        )
+        df_st_box = df_stations.copy()
+        if "variable" not in df_st_box.columns:
+            def _map_var_st(eid: str) -> str:
+                if eid.startswith("EXP_TX"):
+                    return "tmax"
+                if eid.startswith("EXP_TN"):
+                    return "tmin"
+                if eid.endswith("_v3"):
+                    return "rainfall_v3"
+                return "rainfall"
+            df_st_box["variable"] = df_st_box["experiment_id"].astype(str).map(_map_var_st)
+        for vkey, mspec in (
+            ("rainfall", PRIMARY_RAIN_METRICS),
+            ("rainfall_v3", PRIMARY_RAIN_METRICS),
+            ("tmax", PRIMARY_TEMP_METRICS),
+            ("tmin", PRIMARY_TEMP_METRICS),
+        ):
+            plotly_boxplots[vkey] = _build_plotly_boxplot_payload(df_st_box, df_ranked, vkey, mspec)
+
     html_template = """<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -154,6 +181,7 @@ def generate_static_html_dashboard(
     
     <!-- Tailwind CSS (CDN) -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
     
     <!-- KaTeX for Scientific Mathematics Typography -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
@@ -299,7 +327,7 @@ def generate_static_html_dashboard(
                 </p>
             </div>
             <div class="flex items-center gap-3">
-                <a href="benchmark_leaderboard_summary.csv" download class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-3 py-1.5 rounded-lg border border-slate-300 transition font-medium">
+                <a href="benchmark_extended_leaderboard_summary.csv" download class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-3 py-1.5 rounded-lg border border-slate-300 transition font-medium">
                     <span>📊 Descargar CSV</span>
                 </a>
                 <a href="benchmark_leaderboard.json" download class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-3 py-1.5 rounded-lg border border-slate-300 transition font-medium">
@@ -646,127 +674,28 @@ def generate_static_html_dashboard(
                 </div>
             </div>
 
-            <!-- 2. GALERÍA DE FIGURAS DIAGNÓSTICAS DE ALTA RESOLUCIÓN (300 DPI) -->
+                        <!-- GALERÍA DE BOXPLOTS COMPARATIVOS -->
             <div class="space-y-4">
-                <div class="border-b border-slate-200 pb-2 flex justify-between items-center">
-                    <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                        <span>🖼️ Galería Diagnóstica de Figuras (Alta Resolución 300 DPI)</span>
-                    </h3>
-                    <span class="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded border border-slate-300 font-medium">PNG Alta Definición</span>
+                <div class="border-b border-slate-200 pb-2 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Comparación entre Experimentos mediante Diagramas de Caja (Boxplots)</h3>
+                        <p class="text-xs text-slate-500">Vista limpia por defecto (cajas y bigotes) sobre las estaciones holdout. Ganador propuesto en verde y control crudo en gris.</p>
+                    </div>
+                    <button onclick="togglePrimaryOutliers()" class="primary-outlier-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-sm whitespace-nowrap">
+                        Mostrar outliers
+                    </button>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <!-- Fig 1: Boxplots -->
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    {% for ch in plotly_boxplots.get('rainfall', []) %}
                     <div class="fig-card">
-                        <div>
-                            <div class="text-[10px] font-bold text-sky-700 uppercase tracking-wider mb-1">Figura 1 • Dispersión</div>
-                            <h4 class="font-bold text-sm text-slate-900">Distribución de Eficiencia KGE en las 29 Estaciones Holdout</h4>
-                            <p class="text-xs text-slate-600 mt-1">Cajas muestran percentiles 25–75, línea central la mediana. Línea discontinua roja indica la mediana de la Rejilla Original (Control).</p>
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="font-bold text-sm text-slate-900">{{ ch.title }} <span class="text-xs font-normal text-slate-500">({{ ch.unit }})</span></h4>
+                            <a href="figures/rainfall/boxplot_rainfall_{{ ch.col }}.png" target="_blank" class="text-xs text-sky-700 hover:underline font-medium">Abrir PNG (300 DPI)</a>
                         </div>
-                        <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain.kge_boxplots }}', 'Figura 1: Boxplots de KGE por Estación (Precipitación)')">
-                            <img src="{{ fig_rain.kge_boxplots }}" alt="Boxplots KGE Lluvia" class="max-h-72 object-contain w-full">
-                        </div>
-                        <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                            <span class="text-[10px] text-slate-500 font-mono">300 DPI • Holdout Ciego</span>
-                            <a href="{{ fig_rain.kge_boxplots }}" download class="text-xs bg-slate-100 hover:bg-sky-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                        </div>
+                        <div id="{{ ch.id }}" class="w-full" style="height: 400px;"></div>
                     </div>
-
-                    <!-- Fig 2: Scatter Pareto -->
-                    <div class="fig-card">
-                        <div>
-                            <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">Figura 2 • Frontera Pareto</div>
-                            <h4 class="font-bold text-sm text-slate-900">Espacio de Precisión: Error (RMSE) vs. Eficiencia (KGE)</h4>
-                            <p class="text-xs text-slate-600 mt-1">El experimento óptimo se ubica en el cuadrante superior izquierdo: menor error RMSE y mayor habilidad KGE. Cada punto proyecta líneas punteadas ortogonales a ambos ejes para facilitar la comparación visual.</p>
-                        </div>
-                        <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain.pareto }}', 'Figura 2: Scatter Pareto KGE vs. RMSE (Precipitación)')">
-                            <img src="{{ fig_rain.pareto }}" alt="Scatter Pareto Lluvia" class="max-h-72 object-contain w-full">
-                        </div>
-                        <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                            <span class="text-[10px] text-slate-500 font-mono">300 DPI • Bi-Criterio</span>
-                            <a href="{{ fig_rain.pareto }}" download class="text-xs bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                        </div>
-                    </div>
-
-                    <!-- Fig 3: Barras Divergentes Δ KGE -->
-                    <div class="fig-card">
-                        <div>
-                            <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">Figura 3 • Ganancia Neta</div>
-                            <h4 class="font-bold text-sm text-slate-900">Ganancia Neta (Δ KGE) respecto a la Rejilla Original</h4>
-                            <p class="text-xs text-slate-600 mt-1">Rejilla Original = 0.0 de referencia. Barras verdes indican mejora sobre el dato original sin corregir; barras rojas degradación.</p>
-                        </div>
-                        <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain.divergent }}', 'Figura 3: Barras Divergentes Δ KGE (Precipitación)')">
-                            <img src="{{ fig_rain.divergent }}" alt="Barras Divergentes Lluvia" class="max-h-72 object-contain w-full">
-                        </div>
-                        <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                            <span class="text-[10px] text-slate-500 font-mono">300 DPI • Ganancia Neta</span>
-                            <a href="{{ fig_rain.divergent }}" download class="text-xs bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                        </div>
-                    </div>
-
-                    <!-- Fig 4: Matriz Heatmap Cualitativa -->
-                    <div class="fig-card">
-                        <div>
-                            <div class="text-[10px] font-bold text-amber-700 uppercase tracking-wider mb-1">Figura 4 • Síntesis Multicriterio</div>
-                            <h4 class="font-bold text-sm text-slate-900">Matriz Diagnóstica de Rendimiento Climatológico</h4>
-                            <p class="text-xs text-slate-600 mt-1">Cuadrícula con valores numéricos exactos impresos. La escala de color refleja el rendimiento cualitativo normalizado: Verde (Óptimo) a Rojo (Deficiente).</p>
-                        </div>
-                        <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain.heatmap }}', 'Figura 4: Matriz Heatmap Multimétrica (Precipitación)')">
-                            <img src="{{ fig_rain.heatmap }}" alt="Heatmap Multimétrica Lluvia" class="max-h-72 object-contain w-full">
-                        </div>
-                        <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                            <span class="text-[10px] text-slate-500 font-mono">300 DPI • RdYlGn</span>
-                            <a href="{{ fig_rain.heatmap }}" download class="text-xs bg-slate-100 hover:bg-amber-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                        </div>
-                    </div>
-
-                    <!-- Fig 5: Mapa Espacial Cartopy -->
-                    <div class="fig-card">
-                        <div>
-                            <div class="text-[10px] font-bold text-sky-700 uppercase tracking-wider mb-1">Figura 5 • Geografía Regional</div>
-                            <h4 class="font-bold text-sm text-slate-900">Distribución Espacial de la Ganancia Neta (Δ KGE) en Centroamérica</h4>
-                            <p class="text-xs text-slate-600 mt-1">Mapa geográfico regional de Centroamérica. El tamaño de cada círculo es proporcional a la elevación de la estación (100 a 2,500 msnm) y el color indica la ganancia neta en KGE respecto a la rejilla original (azul = ganancia, rojo = pérdida).</p>
-                        </div>
-                        <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain.map }}', 'Figura 5: Mapa Espacial Regional de Ganancia (Precipitación)')">
-                            <img src="{{ fig_rain.map }}" alt="Mapa Espacial Lluvia" class="max-h-72 object-contain w-full">
-                        </div>
-                        <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                            <span class="text-[10px] text-slate-500 font-mono">300 DPI • Cartopy GIS</span>
-                            <a href="{{ fig_rain.map }}" download class="text-xs bg-slate-100 hover:bg-sky-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                        </div>
-                    </div>
-
-                    <!-- Fig 6: Estratos de Elevación -->
-                    <div class="fig-card">
-                        <div>
-                            <div class="text-[10px] font-bold text-violet-700 uppercase tracking-wider mb-1">Figura 6 • Orografía</div>
-                            <h4 class="font-bold text-sm text-slate-900">Rendimiento por Estratos Topográficos de Elevación</h4>
-                            <p class="text-xs text-slate-600 mt-1">Evaluación estratificada (Costas &lt;200m, Valles 200–800m, Montañas &gt;800m). Muestra la media dentro de la barra y el valor numérico exacto de la desviación estándar (±σ) en los bigotes.</p>
-                        </div>
-                        <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain.strata }}', 'Figura 6: Estratos de Elevación (Precipitación)')">
-                            <img src="{{ fig_rain.strata }}" alt="Estratos Elevación Lluvia" class="max-h-72 object-contain w-full">
-                        </div>
-                        <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                            <span class="text-[10px] text-slate-500 font-mono">300 DPI • Topografía</span>
-                            <a href="{{ fig_rain.strata }}" download class="text-xs bg-slate-100 hover:bg-violet-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                        </div>
-                    </div>
-
-                    <!-- Fig 7: Taylor Polar Diagram (Span 2) -->
-                    <div class="fig-card lg:col-span-2">
-                        <div>
-                            <div class="text-[10px] font-bold text-rose-700 uppercase tracking-wider mb-1">Figura 7 • Espacio Polar</div>
-                            <h4 class="font-bold text-sm text-slate-900">Diagrama Polar Clásico de Taylor: Precipitación Diaria (CHIRPS v2.0)</h4>
-                            <p class="text-xs text-slate-600 mt-1">Experimento óptimo claramente destacado con llamada y aureola dorada. Eje base explicativo de RMSE y ángulo de correlación en 2 líneas.</p>
-                        </div>
-                        <div class="mt-3 cursor-pointer flex justify-center bg-slate-50 p-3 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain.taylor }}', 'Figura 7: Diagrama Polar de Taylor (Precipitación CHIRPS v2.0)')">
-                            <img src="{{ fig_rain.taylor }}" alt="Taylor Diagram Lluvia" class="max-h-84 object-contain">
-                        </div>
-                        <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                            <span class="text-[10px] text-slate-500 font-mono">300 DPI • Taylor (2001)</span>
-                            <a href="{{ fig_rain.taylor }}" download class="text-xs bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                        </div>
-                    </div>
+                    {% endfor %}
                 </div>
             </div>
 
@@ -874,104 +803,28 @@ def generate_static_html_dashboard(
                 </div>
             </div>
 
-            <!-- Figures Grid for Rainfall v3 -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="fig-card">
+                        <!-- GALERÍA DE BOXPLOTS COMPARATIVOS -->
+            <div class="space-y-4">
+                <div class="border-b border-slate-200 pb-2 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                     <div>
-                        <div class="text-[10px] font-bold text-teal-700 uppercase tracking-wider mb-1">Figura 1 • Dispersión (CHIRPS v3.0)</div>
-                        <h4 class="font-bold text-sm text-slate-900">Distribución de Eficiencia KGE en Estaciones Holdout (CHIRPS v3.0)</h4>
+                        <h3 class="text-base font-bold text-slate-900">Comparación entre Experimentos mediante Diagramas de Caja (Boxplots)</h3>
+                        <p class="text-xs text-slate-500">Vista limpia por defecto (cajas y bigotes) sobre las estaciones holdout. Ganador propuesto en verde y control crudo en gris.</p>
                     </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain_v3.kge_boxplots }}', 'Figura 1: Boxplots de KGE por Estación (CHIRPS v3.0)')">
-                        <img src="{{ fig_rain_v3.kge_boxplots }}" alt="Boxplots KGE Lluvia v3" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI • CHIRPS v3.0</span>
-                        <a href="{{ fig_rain_v3.kge_boxplots }}" download class="text-xs bg-slate-100 hover:bg-teal-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
+                    <button onclick="togglePrimaryOutliers()" class="primary-outlier-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-sm whitespace-nowrap">
+                        Mostrar outliers
+                    </button>
                 </div>
 
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">Figura 2 • Frontera Pareto (CHIRPS v3.0)</div>
-                        <h4 class="font-bold text-sm text-slate-900">Espacio de Precisión: RMSE vs. KGE (CHIRPS v3.0)</h4>
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    {% for ch in plotly_boxplots.get('rainfall_v3', []) %}
+                    <div class="fig-card">
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="font-bold text-sm text-slate-900">{{ ch.title }} <span class="text-xs font-normal text-slate-500">({{ ch.unit }})</span></h4>
+                            <a href="figures/rainfall_v3/boxplot_rainfall_v3_{{ ch.col }}.png" target="_blank" class="text-xs text-sky-700 hover:underline font-medium">Abrir PNG (300 DPI)</a>
+                        </div>
+                        <div id="{{ ch.id }}" class="w-full" style="height: 400px;"></div>
                     </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain_v3.pareto }}', 'Figura 2: Scatter Pareto KGE vs. RMSE (CHIRPS v3.0)')">
-                        <img src="{{ fig_rain_v3.pareto }}" alt="Scatter Pareto Lluvia v3" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI • CHIRPS v3.0</span>
-                        <a href="{{ fig_rain_v3.pareto }}" download class="text-xs bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">Figura 3 • Ganancia Neta (CHIRPS v3.0)</div>
-                        <h4 class="font-bold text-sm text-slate-900">Ganancia Neta (Δ KGE) respecto a CHIRPS v3.0 Original</h4>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain_v3.divergent }}', 'Figura 3: Barras Divergentes Δ KGE (CHIRPS v3.0)')">
-                        <img src="{{ fig_rain_v3.divergent }}" alt="Barras Divergentes Lluvia v3" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI • CHIRPS v3.0</span>
-                        <a href="{{ fig_rain_v3.divergent }}" download class="text-xs bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-amber-700 uppercase tracking-wider mb-1">Figura 4 • Síntesis Multicriterio (CHIRPS v3.0)</div>
-                        <h4 class="font-bold text-sm text-slate-900">Matriz Diagnóstica de Rendimiento Climatológico (CHIRPS v3.0)</h4>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain_v3.heatmap }}', 'Figura 4: Matriz Heatmap Multimétrica (CHIRPS v3.0)')">
-                        <img src="{{ fig_rain_v3.heatmap }}" alt="Heatmap Multimétrica Lluvia v3" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI • CHIRPS v3.0</span>
-                        <a href="{{ fig_rain_v3.heatmap }}" download class="text-xs bg-slate-100 hover:bg-amber-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-teal-700 uppercase tracking-wider mb-1">Figura 5 • Geografía Regional (CHIRPS v3.0)</div>
-                        <h4 class="font-bold text-sm text-slate-900">Distribución Espacial de la Ganancia Neta (Δ KGE) con CHIRPS v3.0</h4>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain_v3.map }}', 'Figura 5: Mapa Espacial Regional de Ganancia (CHIRPS v3.0)')">
-                        <img src="{{ fig_rain_v3.map }}" alt="Mapa Espacial Lluvia v3" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI • CHIRPS v3.0</span>
-                        <a href="{{ fig_rain_v3.map }}" download class="text-xs bg-slate-100 hover:bg-teal-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-violet-700 uppercase tracking-wider mb-1">Figura 6 • Orografía (CHIRPS v3.0)</div>
-                        <h4 class="font-bold text-sm text-slate-900">Rendimiento por Estratos Topográficos de Elevación (CHIRPS v3.0)</h4>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain_v3.strata }}', 'Figura 6: Estratos de Elevación (CHIRPS v3.0)')">
-                        <img src="{{ fig_rain_v3.strata }}" alt="Estratos Elevación Lluvia v3" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI • CHIRPS v3.0</span>
-                        <a href="{{ fig_rain_v3.strata }}" download class="text-xs bg-slate-100 hover:bg-violet-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card lg:col-span-2">
-                    <div>
-                        <div class="text-[10px] font-bold text-rose-700 uppercase tracking-wider mb-1">Figura 7 • Espacio Polar (CHIRPS v3.0)</div>
-                        <h4 class="font-bold text-sm text-slate-900">Diagrama Polar Clásico de Taylor: Precipitación Diaria (CHIRPS v3.0)</h4>
-                    </div>
-                    <div class="mt-3 cursor-pointer flex justify-center bg-slate-50 p-3 rounded-lg border border-slate-200" onclick="openModal('{{ fig_rain_v3.taylor }}', 'Figura 7: Diagrama Polar de Taylor (Precipitación CHIRPS v3.0)')">
-                        <img src="{{ fig_rain_v3.taylor }}" alt="Taylor Diagram Lluvia v3" class="max-h-84 object-contain">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI • Taylor (2001)</span>
-                        <a href="{{ fig_rain_v3.taylor }}" download class="text-xs bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
+                    {% endfor %}
                 </div>
             </div>
         </div>
@@ -989,7 +842,7 @@ def generate_static_html_dashboard(
                         <p class="text-xs text-slate-500">Evaluación bajo configuraciones idénticas de corrección de sesgo y fusión espacial en las estaciones holdout independientes</p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <a href="benchmark_chirps_v2_vs_v3_comparison.csv" download class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-300 transition">
+                        <a href="benchmark_extended_chirps_v2_vs_v3_comparison.csv" download class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-300 transition">
                             <span>📊 CSV Pareado</span>
                         </a>
                         <a href="{{ comp_v2_vs_v3 }}" download class="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition shadow-sm">
@@ -1175,111 +1028,28 @@ def generate_static_html_dashboard(
                 </div>
             </div>
 
-            <!-- Static Figures Grid for Tmax -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="fig-card">
+                        <!-- GALERÍA DE BOXPLOTS COMPARATIVOS -->
+            <div class="space-y-4">
+                <div class="border-b border-slate-200 pb-2 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                     <div>
-                        <div class="text-[10px] font-bold text-amber-700 uppercase tracking-wider mb-1">Figura 1 • Dispersión</div>
-                        <h4 class="font-bold text-sm text-slate-900">Distribución de KGE en Estaciones (Temp. Máxima)</h4>
-                        <p class="text-xs text-slate-600 mt-1">Dispersión de eficiencia en las 29 estaciones para los 13 experimentos de corrección de temperatura máxima.</p>
+                        <h3 class="text-base font-bold text-slate-900">Comparación entre Experimentos mediante Diagramas de Caja (Boxplots)</h3>
+                        <p class="text-xs text-slate-500">Vista limpia por defecto (cajas y bigotes) sobre las estaciones holdout. Ganador propuesto en verde y control crudo en gris.</p>
                     </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmax.kge_boxplots }}', 'Figura 1: Boxplots de KGE (Temp. Máxima)')">
-                        <img src="{{ fig_tmax.kge_boxplots }}" alt="Boxplots Tmax" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmax.kge_boxplots }}" download class="text-xs bg-slate-100 hover:bg-amber-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
+                    <button onclick="togglePrimaryOutliers()" class="primary-outlier-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-sm whitespace-nowrap">
+                        Mostrar outliers
+                    </button>
                 </div>
 
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">Figura 2 • Pareto</div>
-                        <h4 class="font-bold text-sm text-slate-900">Espacio de Precisión: RMSE vs. KGE (Temp. Máxima)</h4>
-                        <p class="text-xs text-slate-600 mt-1">Frontera de Pareto con proyecciones ortogonales a los ejes destacando a EXP_TX11 frente a la rejilla original.</p>
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    {% for ch in plotly_boxplots.get('tmax', []) %}
+                    <div class="fig-card">
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="font-bold text-sm text-slate-900">{{ ch.title }} <span class="text-xs font-normal text-slate-500">({{ ch.unit }})</span></h4>
+                            <a href="figures/tmax/boxplot_tmax_{{ ch.col }}.png" target="_blank" class="text-xs text-sky-700 hover:underline font-medium">Abrir PNG (300 DPI)</a>
+                        </div>
+                        <div id="{{ ch.id }}" class="w-full" style="height: 400px;"></div>
                     </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmax.pareto }}', 'Figura 2: Scatter Pareto (Temp. Máxima)')">
-                        <img src="{{ fig_tmax.pareto }}" alt="Scatter Pareto Tmax" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmax.pareto }}" download class="text-xs bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">Figura 3 • Ganancia Neta</div>
-                        <h4 class="font-bold text-sm text-slate-900">Ganancia Neta (Δ KGE) vs. Rejilla Original</h4>
-                        <p class="text-xs text-slate-600 mt-1">Beneficio en KGE de cada experimento de corrección frente al CHIRTS crudo.</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmax.divergent }}', 'Figura 3: Barras Divergentes (Temp. Máxima)')">
-                        <img src="{{ fig_tmax.divergent }}" alt="Barras Divergentes Tmax" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmax.divergent }}" download class="text-xs bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-amber-700 uppercase tracking-wider mb-1">Figura 4 • Síntesis Multicriterio</div>
-                        <h4 class="font-bold text-sm text-slate-900">Matriz Multimétrica de Desempeño (Temp. Máxima)</h4>
-                        <p class="text-xs text-slate-600 mt-1">Matriz con valores exactos impresos y escala cualitativa normalizada: Verde (Óptimo) a Rojo (Deficiente).</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmax.heatmap }}', 'Figura 4: Heatmap (Temp. Máxima)')">
-                        <img src="{{ fig_tmax.heatmap }}" alt="Heatmap Tmax" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmax.heatmap }}" download class="text-xs bg-slate-100 hover:bg-amber-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-sky-700 uppercase tracking-wider mb-1">Figura 5 • Geografía Regional</div>
-                        <h4 class="font-bold text-sm text-slate-900">Distribución Espacial de la Ganancia en Centroamérica</h4>
-                        <p class="text-xs text-slate-600 mt-1">Mapa regional. El tamaño del círculo representa la elevación de la estación (100 a 2,500 msnm) y el color la ganancia neta en KGE.</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmax.map }}', 'Figura 5: Mapa Espacial (Temp. Máxima)')">
-                        <img src="{{ fig_tmax.map }}" alt="Mapa Espacial Tmax" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmax.map }}" download class="text-xs bg-slate-100 hover:bg-sky-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-violet-700 uppercase tracking-wider mb-1">Figura 6 • Orografía</div>
-                        <h4 class="font-bold text-sm text-slate-900">Rendimiento por Estratos Topográficos</h4>
-                        <p class="text-xs text-slate-600 mt-1">Evaluación en costas, valles y montañas con media y desviación estándar numérica (±σ) en bigotes.</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmax.strata }}', 'Figura 6: Estratos de Elevación (Temp. Máxima)')">
-                        <img src="{{ fig_tmax.strata }}" alt="Estratos Tmax" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmax.strata }}" download class="text-xs bg-slate-100 hover:bg-violet-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card lg:col-span-2">
-                    <div>
-                        <div class="text-[10px] font-bold text-rose-700 uppercase tracking-wider mb-1">Figura 7 • Espacio Polar</div>
-                        <h4 class="font-bold text-sm text-slate-900">Diagrama Polar de Taylor: Temperatura Máxima</h4>
-                        <p class="text-xs text-slate-600 mt-1">EXP_TX11 destacado con aureola dorada y llamada explícita. Eje base explicativo de RMSE y ángulo de correlación.</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer flex justify-center bg-slate-50 p-3 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmax.taylor }}', 'Figura 7: Diagrama Polar de Taylor (Temp. Máxima)')">
-                        <img src="{{ fig_tmax.taylor }}" alt="Taylor Diagram Tmax" class="max-h-84 object-contain">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI • Taylor (2001)</span>
-                        <a href="{{ fig_tmax.taylor }}" download class="text-xs bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
+                    {% endfor %}
                 </div>
             </div>
 
@@ -1385,111 +1155,28 @@ def generate_static_html_dashboard(
                 </div>
             </div>
 
-            <!-- Static Figures Grid for Tmin -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="fig-card">
+                        <!-- GALERÍA DE BOXPLOTS COMPARATIVOS -->
+            <div class="space-y-4">
+                <div class="border-b border-slate-200 pb-2 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                     <div>
-                        <div class="text-[10px] font-bold text-violet-700 uppercase tracking-wider mb-1">Figura 1 • Dispersión</div>
-                        <h4 class="font-bold text-sm text-slate-900">Distribución de KGE en Estaciones (Temp. Mínima)</h4>
-                        <p class="text-xs text-slate-600 mt-1">Dispersión de eficiencia en las 29 estaciones holdout para los 13 experimentos de corrección de temperatura mínima.</p>
+                        <h3 class="text-base font-bold text-slate-900">Comparación entre Experimentos mediante Diagramas de Caja (Boxplots)</h3>
+                        <p class="text-xs text-slate-500">Vista limpia por defecto (cajas y bigotes) sobre las estaciones holdout. Ganador propuesto en verde y control crudo en gris.</p>
                     </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmin.kge_boxplots }}', 'Figura 1: Boxplots de KGE (Temp. Mínima)')">
-                        <img src="{{ fig_tmin.kge_boxplots }}" alt="Boxplots Tmin" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmin.kge_boxplots }}" download class="text-xs bg-slate-100 hover:bg-violet-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
+                    <button onclick="togglePrimaryOutliers()" class="primary-outlier-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-sm whitespace-nowrap">
+                        Mostrar outliers
+                    </button>
                 </div>
 
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">Figura 2 • Pareto</div>
-                        <h4 class="font-bold text-sm text-slate-900">Espacio de Precisión: RMSE vs. KGE (Temp. Mínima)</h4>
-                        <p class="text-xs text-slate-600 mt-1">Frontera de Pareto con proyecciones ortogonales a los ejes destacando a Empirical ECDF frente a la rejilla original.</p>
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    {% for ch in plotly_boxplots.get('tmin', []) %}
+                    <div class="fig-card">
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="font-bold text-sm text-slate-900">{{ ch.title }} <span class="text-xs font-normal text-slate-500">({{ ch.unit }})</span></h4>
+                            <a href="figures/tmin/boxplot_tmin_{{ ch.col }}.png" target="_blank" class="text-xs text-sky-700 hover:underline font-medium">Abrir PNG (300 DPI)</a>
+                        </div>
+                        <div id="{{ ch.id }}" class="w-full" style="height: 400px;"></div>
                     </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmin.pareto }}', 'Figura 2: Scatter Pareto (Temp. Mínima)')">
-                        <img src="{{ fig_tmin.pareto }}" alt="Scatter Pareto Tmin" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmin.pareto }}" download class="text-xs bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">Figura 3 • Ganancia Neta</div>
-                        <h4 class="font-bold text-sm text-slate-900">Ganancia Neta (Δ KGE) vs. Rejilla Original</h4>
-                        <p class="text-xs text-slate-600 mt-1">Mejora neta en eficiencia de los métodos de corrección frente a CHIRTS crudo.</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmin.divergent }}', 'Figura 3: Barras Divergentes (Temp. Mínima)')">
-                        <img src="{{ fig_tmin.divergent }}" alt="Barras Divergentes Tmin" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmin.divergent }}" download class="text-xs bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-violet-700 uppercase tracking-wider mb-1">Figura 4 • Síntesis Multicriterio</div>
-                        <h4 class="font-bold text-sm text-slate-900">Matriz Multimétrica de Rendimiento (Temp. Mínima)</h4>
-                        <p class="text-xs text-slate-600 mt-1">Matriz con valores exactos impresos y escala cualitativa normalizada: Verde (Óptimo) a Rojo (Deficiente).</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmin.heatmap }}', 'Figura 4: Heatmap (Temp. Mínima)')">
-                        <img src="{{ fig_tmin.heatmap }}" alt="Heatmap Tmin" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmin.heatmap }}" download class="text-xs bg-slate-100 hover:bg-violet-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-sky-700 uppercase tracking-wider mb-1">Figura 5 • Geografía Regional</div>
-                        <h4 class="font-bold text-sm text-slate-900">Distribución Espacial de Ganancia Neta en Centroamérica</h4>
-                        <p class="text-xs text-slate-600 mt-1">Mapa regional. El tamaño del círculo representa la elevación de la estación (100 a 2,500 msnm) y el color la ganancia neta en KGE.</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmin.map }}', 'Figura 5: Mapa Espacial (Temp. Mínima)')">
-                        <img src="{{ fig_tmin.map }}" alt="Mapa Espacial Tmin" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmin.map }}" download class="text-xs bg-slate-100 hover:bg-sky-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card">
-                    <div>
-                        <div class="text-[10px] font-bold text-violet-700 uppercase tracking-wider mb-1">Figura 6 • Orografía</div>
-                        <h4 class="font-bold text-sm text-slate-900">Rendimiento por Estratos Topográficos</h4>
-                        <p class="text-xs text-slate-600 mt-1">Evaluación en costas, valles y montañas con media y desviación estándar numérica (±σ) en bigotes.</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer bg-slate-50 p-2 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmin.strata }}', 'Figura 6: Estratos de Elevación (Temp. Mínima)')">
-                        <img src="{{ fig_tmin.strata }}" alt="Estratos Tmin" class="max-h-72 object-contain w-full">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI</span>
-                        <a href="{{ fig_tmin.strata }}" download class="text-xs bg-slate-100 hover:bg-violet-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
-                </div>
-
-                <div class="fig-card lg:col-span-2">
-                    <div>
-                        <div class="text-[10px] font-bold text-rose-700 uppercase tracking-wider mb-1">Figura 7 • Espacio Polar</div>
-                        <h4 class="font-bold text-sm text-slate-900">Diagrama Polar de Taylor: Temperatura Mínima</h4>
-                        <p class="text-xs text-slate-600 mt-1">EXP_TN10 claramente destacado en el cúmulo con aureola dorada y llamada. Eje base explicativo de RMSE y ángulo de correlación.</p>
-                    </div>
-                    <div class="mt-3 cursor-pointer flex justify-center bg-slate-50 p-3 rounded-lg border border-slate-200" onclick="openModal('{{ fig_tmin.taylor }}', 'Figura 7: Diagrama Polar de Taylor (Temp. Mínima)')">
-                        <img src="{{ fig_tmin.taylor }}" alt="Taylor Diagram Tmin" class="max-h-84 object-contain">
-                    </div>
-                    <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-500 font-mono">300 DPI • Taylor (2001)</span>
-                        <a href="{{ fig_tmin.taylor }}" download class="text-xs bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 px-3 py-1.5 rounded transition font-medium border border-slate-300">📥 Descargar</a>
-                    </div>
+                    {% endfor %}
                 </div>
             </div>
 
@@ -1521,6 +1208,63 @@ def generate_static_html_dashboard(
     <!-- Interactive Vanilla Logic: Tab Switching, Sorting, Filtering, Modal Lightbox, Math & Diagrams -->
     <script>
         // Tab Switching
+        
+        const PRIMARY_BOXPLOTS = {{ plotly_boxplots_json | safe }};
+        const renderedPrimaryTabs = new Set();
+        let showPrimaryOutliers = false;
+
+        function renderPrimaryBoxplots(tabId) {
+            if (renderedPrimaryTabs.has(tabId) || !PRIMARY_BOXPLOTS[tabId]) return;
+            renderedPrimaryTabs.add(tabId);
+            for (const ch of PRIMARY_BOXPLOTS[tabId]) {
+                const traces = ch.traces.map(t => Object.assign({}, t, {
+                    boxpoints: 'outliers',
+                    marker: Object.assign({}, t.marker, { opacity: showPrimaryOutliers ? 0.75 : 0 })
+                }));
+                const yaxisCfg = {
+                    title: ch.unit,
+                    zeroline: true,
+                    zerolinecolor: '#cbd5e1',
+                    gridcolor: '#f1f5f9',
+                    autorange: showPrimaryOutliers || !ch.whisker_range
+                };
+                if (!showPrimaryOutliers && ch.whisker_range) {
+                    yaxisCfg.range = ch.whisker_range;
+                }
+                const layout = {
+                    margin: { t: 20, r: 20, b: 95, l: 60 },
+                    yaxis: yaxisCfg,
+                    xaxis: { tickangle: -35, tickfont: { size: 10 } },
+                    showlegend: false,
+                    plot_bgcolor: '#ffffff',
+                    paper_bgcolor: '#ffffff',
+                    shapes: ch.ref_val !== null && ch.ref_val !== undefined ? [{
+                        type: 'line', xref: 'paper', x0: 0, x1: 1, y0: ch.ref_val, y1: ch.ref_val,
+                        line: { color: '#dc2626', width: 1.3, dash: 'dash' }
+                    }] : []
+                };
+                Plotly.newPlot(ch.id, traces, layout, { responsive: true, displaylogo: false });
+            }
+        }
+
+        function togglePrimaryOutliers() {
+            showPrimaryOutliers = !showPrimaryOutliers;
+            document.querySelectorAll('.primary-outlier-btn').forEach(b => {
+                b.textContent = showPrimaryOutliers ? 'Ocultar outliers' : 'Mostrar outliers';
+            });
+            renderedPrimaryTabs.forEach(tabId => {
+                if (!PRIMARY_BOXPLOTS[tabId]) return;
+                for (const ch of PRIMARY_BOXPLOTS[tabId]) {
+                    Plotly.restyle(ch.id, { 'marker.opacity': showPrimaryOutliers ? 0.75 : 0 });
+                    if (showPrimaryOutliers || !ch.whisker_range) {
+                        Plotly.relayout(ch.id, { 'yaxis.autorange': true });
+                    } else {
+                        Plotly.relayout(ch.id, { 'yaxis.autorange': false, 'yaxis.range': ch.whisker_range });
+                    }
+                }
+            });
+        }
+
         function switchTab(tabId) {
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -1531,6 +1275,7 @@ def generate_static_html_dashboard(
             if (targetBtn) targetBtn.classList.add('active');
             
             // Re-render math and mermaid when switching tab
+            renderPrimaryBoxplots(tabId);
             setTimeout(renderMath, 30);
             if (window.mermaid) {
                 try { mermaid.contentLoaded(); } catch(e) {}
@@ -1675,6 +1420,8 @@ def generate_static_html_dashboard(
         comp_overview=comparison_figures.get("overview", "figures/comparisons_winner_vs_raw/comparison_all_variables_executive_summary.png"),
         comp_v2_vs_v3=comparison_figures.get("chirps_v2_vs_v3", "figures/comparisons_winner_vs_raw/comparison_chirps_v2_vs_v3_head_to_head.png"),
         methodology_html=methodology_html,
+        plotly_boxplots=plotly_boxplots,
+        plotly_boxplots_json=json.dumps(plotly_boxplots),
     )
 
     with open(out_p, "w", encoding="utf-8") as f:

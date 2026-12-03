@@ -10,6 +10,7 @@ import math
 from typing import Dict, Tuple, Union
 
 import numpy as np
+from scipy.stats import spearmanr
 
 
 def compute_continuous_metrics(
@@ -133,3 +134,92 @@ def compute_categorical_metrics(
         "ets": float(ets),
         "hss": float(hss),
     }
+
+
+def compute_distribution_metrics(
+    obs: np.ndarray,
+    sim: np.ndarray,
+    var_type: str = "rainfall",
+    wet_threshold: float = 1.0,
+    n_months: int = 12,
+) -> Dict[str, float]:
+    """Calculate bias, dispersion, quantile, and correlation metrics per station.
+
+    Args:
+        obs: 1D array of observed station values.
+        sim: 1D array of estimated/merged grid values at station coordinates.
+        var_type: Variable family ('rainfall', 'tmax', 'tmin', 'temperature').
+        wet_threshold: Threshold in mm for annual wet-day frequency bias (>= 1.0 mm).
+        n_months: Number of months per year represented in the series (default: 12).
+
+    Returns:
+        Dictionary with mean_bias, mae, rmse, r_pearson, r_spearman, var_bias,
+        std_bias, p10_bias, p90_bias, p95_bias, and wet_days_bias (for rainfall).
+    """
+    mask = ~np.isnan(obs) & ~np.isnan(sim)
+    o = obs[mask]
+    s = sim[mask]
+
+    is_rain = var_type in ("rainfall", "rainfall_v3", "rain", "precip")
+    n = len(o)
+    if n < 2:
+        out: Dict[str, float] = {
+            "n_samples": int(n),
+            "mean_bias": np.nan,
+            "mae": np.nan,
+            "rmse": np.nan,
+            "r_pearson": np.nan,
+            "r_spearman": np.nan,
+            "var_bias": np.nan,
+            "std_bias": np.nan,
+            "p10_bias": np.nan,
+            "p90_bias": np.nan,
+            "p95_bias": np.nan,
+        }
+        if is_rain:
+            out["wet_days_bias"] = np.nan
+        return out
+
+    diff = s - o
+    mean_bias = float(np.mean(diff))
+    mae = float(np.mean(np.abs(diff)))
+    rmse = float(np.sqrt(np.mean(diff ** 2)))
+
+    std_o = float(np.std(o, ddof=1))
+    std_s = float(np.std(s, ddof=1))
+    var_bias = float(np.var(s, ddof=1) - np.var(o, ddof=1))
+    std_bias = float(std_s - std_o)
+
+    if std_o > 1e-12 and std_s > 1e-12:
+        r_pearson = float(np.corrcoef(o, s)[0, 1])
+        sp_res = spearmanr(s, o)
+        r_spearman = float(sp_res.statistic) if hasattr(sp_res, "statistic") else float(sp_res[0])
+    else:
+        r_pearson = np.nan
+        r_spearman = np.nan
+
+    p10_bias = float(np.percentile(s, 10) - np.percentile(o, 10))
+    p90_bias = float(np.percentile(s, 90) - np.percentile(o, 90))
+    p95_bias = float(np.percentile(s, 95) - np.percentile(o, 95))
+
+    out = {
+        "n_samples": int(n),
+        "mean_bias": mean_bias,
+        "mae": mae,
+        "rmse": rmse,
+        "r_pearson": r_pearson,
+        "r_spearman": r_spearman,
+        "var_bias": var_bias,
+        "std_bias": std_bias,
+        "p10_bias": p10_bias,
+        "p90_bias": p90_bias,
+        "p95_bias": p95_bias,
+    }
+
+    if is_rain:
+        years_valid = n / (365.25 * (n_months / 12.0))
+        wet_obs = int(np.sum(o >= wet_threshold))
+        wet_sim = int(np.sum(s >= wet_threshold))
+        out["wet_days_bias"] = float((wet_sim - wet_obs) / years_valid) if years_valid > 0 else np.nan
+
+    return out

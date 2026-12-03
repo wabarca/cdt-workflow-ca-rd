@@ -2013,7 +2013,7 @@ def run_full_benchmark_suite(
     df_ranked = compute_leaderboard_ranking(df_summaries)
 
     # Save summary CSV & JSON
-    csv_path = out_path / "benchmark_leaderboard_summary.csv"
+    csv_path = out_path / "benchmark_extended_leaderboard_summary.csv"
     json_path = out_path / "benchmark_leaderboard.json"
     df_ranked.to_csv(csv_path, index=False)
     with open(json_path, "w", encoding="utf-8") as jf:
@@ -2029,93 +2029,54 @@ def run_full_benchmark_suite(
                 bins=[-1, 200, 800, 5000],
                 labels=["lowland_coast_<200m", "mid_valley_200_800m", "mountain_>800m"],
             )
-        stations_csv_path = out_path / "benchmark_metrics_by_station.csv"
+        stations_csv_path = out_path / "benchmark_extended_metrics_by_station.csv"
         df_st_out.to_csv(stations_csv_path, index=False)
         print(f"  [CSV] Station-level metrics saved ({len(df_st_out)} rows): {stations_csv_path}")
 
     # 3. Generate high-resolution static diagnostic figures per variable
-    from launcher.benchmark_figures import (
-        generate_kge_boxplots_figure,
-        generate_pareto_scatter_figure,
-        generate_divergent_bars_figure,
-        generate_heatmap_matrix_figure,
-        generate_spatial_gain_map,
-        generate_elevation_strata_figure,
-        generate_chirps_v2_vs_v3_comparison_figure,
-    )
+    from launcher.benchmark_figures import generate_chirps_v2_vs_v3_comparison_figure
     from launcher.benchmark_comparisons import generate_all_comparisons_suite, clean_figures_root
     from launcher.benchmark_static_dashboard import generate_static_html_dashboard
+    from launcher.benchmark_metrics_dashboard import (
+        PRIMARY_RAIN_METRICS,
+        PRIMARY_TEMP_METRICS,
+        generate_metrics_boxplots,
+    )
 
     figures_base = out_path / "figures"
-    figures_map: Dict[str, Dict[str, str]] = {}
+    # Ensure df_stations has 'variable' column for uniform boxplot grouping
+    df_st_box = df_stations.copy() if not df_stations.empty else pd.DataFrame()
+    if not df_st_box.empty and "variable" not in df_st_box.columns:
+        def _map_var(eid: str) -> str:
+            if eid.startswith("EXP_TX"):
+                return "tmax"
+            if eid.startswith("EXP_TN"):
+                return "tmin"
+            if eid.endswith("_v3"):
+                return "rainfall_v3"
+            return "rainfall"
+        df_st_box["variable"] = df_st_box["experiment_id"].astype(str).map(_map_var)
 
-    unique_vars = df_ranked["variable"].unique() if "variable" in df_ranked.columns else ["rainfall"]
-
-    for var in unique_vars:
-        var_fig_dir = figures_base / var
-        var_fig_dir.mkdir(parents=True, exist_ok=True)
-        df_var = df_ranked[df_ranked["variable"] == var].copy()
-
-        # Identify winner and raw control
-        win_rows = df_var[df_var["is_winner"]]
-        winner_id = win_rows["experiment_id"].values[0] if not win_rows.empty else df_var.iloc[0]["experiment_id"]
-        ctrl_rows = df_var[df_var["is_control"]]
-        ctrl_id = ctrl_rows["experiment_id"].values[0] if not ctrl_rows.empty else ""
-
-        unit = "mm" if var in ("rainfall", "rainfall_v3", "precip", "rain") else "°C"
-
-        # Station metrics for this variable
-        st_var = df_stations[df_stations["variable"] == var].copy() if not df_stations.empty and "variable" in df_stations.columns else pd.DataFrame()
-        if st_var.empty and not df_stations.empty:
-            if var == "rainfall_v3":
-                st_var = df_stations[df_stations["experiment_id"].str.endswith("_v3")].copy()
-            elif var in ("rainfall", "precip", "rain"):
-                st_var = df_stations[df_stations["experiment_id"].str.startswith("EXP_R") & ~df_stations["experiment_id"].str.endswith("_v3")].copy()
-            else:
-                prefix = "EXP_TX" if var == "tmax" else "EXP_TN"
-                st_var = df_stations[df_stations["experiment_id"].str.startswith(prefix)].copy()
-
-        # Figure 1: Boxplots
-        p_box = var_fig_dir / "figure_1_kge_boxplots_by_station.png"
-        generate_kge_boxplots_figure(st_var, p_box, var_type=var, winner_id=winner_id)
-
-        # Figure 2: Scatter Pareto
-        p_pareto = var_fig_dir / "figure_2_scatter_pareto_kge_vs_rmse.png"
-        generate_pareto_scatter_figure(df_var, p_pareto, var_type=var, unit=unit)
-
-        # Figure 3: Divergent Bars Δ KGE
-        p_div = var_fig_dir / "figure_3_barras_divergentes_delta_kge.png"
-        generate_divergent_bars_figure(df_var, p_div, var_type=var)
-
-        # Figure 4: Metrics Heatmap (including Control 00)
-        p_heat = var_fig_dir / "figure_4_metrics_heatmap.png"
-        generate_heatmap_matrix_figure(df_var, p_heat, var_type=var)
-
-        # Figure 5: Spatial Gain Map on Central America (without station text clutter)
-        p_map = var_fig_dir / "figure_5_mapa_espacial_ganancia_estaciones.png"
-        df_win_stn = st_var[st_var["experiment_id"] == winner_id] if not st_var.empty else pd.DataFrame()
-        df_raw_stn = st_var[st_var["experiment_id"] == ctrl_id] if not st_var.empty else pd.DataFrame()
-        if not df_win_stn.empty and not df_raw_stn.empty:
-            generate_spatial_gain_map(df_win_stn, df_raw_stn, p_map, var_type=var, winner_name=winner_id)
-
-        # Figure 6: Elevation Strata Performance
-        p_strata = var_fig_dir / "figure_6_elevation_strata_performance.png"
-        if not df_win_stn.empty and not df_raw_stn.empty:
-            generate_elevation_strata_figure(df_win_stn, df_raw_stn, p_strata, var_type=var, winner_name=winner_id)
-
-        # Figure 7: Classic Taylor Diagram
-        p_taylor = var_fig_dir / "figure_7_taylor_diagram.png"
-        generate_taylor_diagram(df_ranked, p_taylor, var_type=var)
-
-        figures_map[var] = {
-            "kge_boxplots": f"figures/{var}/figure_1_kge_boxplots_by_station.png",
-            "pareto": f"figures/{var}/figure_2_scatter_pareto_kge_vs_rmse.png",
-            "divergent": f"figures/{var}/figure_3_barras_divergentes_delta_kge.png",
-            "heatmap": f"figures/{var}/figure_4_metrics_heatmap.png",
-            "map": f"figures/{var}/figure_5_mapa_espacial_ganancia_estaciones.png",
-            "strata": f"figures/{var}/figure_6_elevation_strata_performance.png",
-            "taylor": f"figures/{var}/figure_7_taylor_diagram.png",
-        }
+    metrics_by_var = {
+        "rainfall": PRIMARY_RAIN_METRICS,
+        "rainfall_v3": PRIMARY_RAIN_METRICS,
+        "tmax": PRIMARY_TEMP_METRICS,
+        "tmin": PRIMARY_TEMP_METRICS,
+    }
+    box_map = generate_metrics_boxplots(
+        df_stations=df_st_box,
+        df_ranked=df_ranked,
+        figures_dir=figures_base,
+        metrics_by_var=metrics_by_var,
+        subdir_per_var=True,
+    )
+    figures_map: Dict[str, Any] = {
+        var: [
+            {**item, "filename": f"figures/{item['filename']}"}
+            for item in items
+        ]
+        for var, items in box_map.items()
+    }
 
     # 4. Clean root figures and generate high-resolution Winner vs Raw comparisons
     clean_figures_root(figures_base)
@@ -2128,15 +2089,15 @@ def run_full_benchmark_suite(
     # 4b. Paired CHIRPS v2.0 vs. CHIRPS v3.0 comparison if both are present
     df_chirps_comp = compute_chirps_v2_vs_v3_comparison(df_ranked)
     if not df_chirps_comp.empty:
-        comp_csv = out_path / "benchmark_chirps_v2_vs_v3_comparison.csv"
+        comp_csv = out_path / "benchmark_extended_chirps_v2_vs_v3_comparison.csv"
         df_chirps_comp.to_csv(comp_csv, index=False)
         print(f"  [CSV] CHIRPS v2 vs v3 paired comparison saved: {comp_csv}")
         v2v3_png = figures_base / "comparisons_winner_vs_raw" / "comparison_chirps_v2_vs_v3_head_to_head.png"
         generate_chirps_v2_vs_v3_comparison_figure(df_chirps_comp, v2v3_png)
         comp_figures["chirps_v2_vs_v3"] = "figures/comparisons_winner_vs_raw/comparison_chirps_v2_vs_v3_head_to_head.png"
 
-    # 5. Generate Static HTML Dashboard (Data-First, sortable tables, 300 DPI figures)
-    html_path = out_path / "benchmark_report.html"
+    # 5. Generate Static HTML Dashboard (Data-First, sortable tables, boxplots)
+    html_path = out_path / "benchmark_report_extended.html"
     generate_static_html_dashboard(
         df_ranked=df_ranked,
         figures_map=figures_map,
@@ -2144,6 +2105,18 @@ def run_full_benchmark_suite(
         output_html_path=html_path,
         df_stations=df_stations
     )
+
+    # 5b. Generate Complementary Statistical & Distribution Metrics Dashboard
+    try:
+        from launcher.benchmark_metrics_dashboard import generate_metrics_dashboard
+        region_inferred = "rd" if str(out_path.name).lower().endswith("_rd") or "rd" in str(experiments_dir).lower().split("_")[-1:] else "ca"
+        generate_metrics_dashboard(
+            experiments_root=experiments_dir,
+            output_dir=out_path,
+            region=region_inferred,
+        )
+    except Exception as exc:
+        print(f"  [WARN] No se pudo generar benchmark_report_metrics.html: {exc}")
 
     # 5. Print Leaderboard in Console
     print("\n" + "-" * 80)
