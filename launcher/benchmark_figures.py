@@ -732,8 +732,8 @@ def generate_chirps_v2_vs_v3_comparison_figure(
     ax_rmse, ax_ets = axes[1, 0], axes[1, 1]
 
     # Panel A: KGE v2 vs v3
-    ax_kge.bar(x - w/2, df["kge_v2"], w, label="CHIRPS v2.0", color="#0284c7", edgecolor="#0369a1", alpha=0.9)
-    ax_kge.bar(x + w/2, df["kge_v3"], w, label="CHIRPS v3.0", color="#0d9488", edgecolor="#0f766e", alpha=0.9)
+    ax_kge.bar(x - w/2, df["kge_v2"], w, label="CHIRPS v2.0", color="#93c5fd", edgecolor="#2563eb", alpha=0.95)
+    ax_kge.bar(x + w/2, df["kge_v3"], w, label="CHIRPS v3.0", color="#fdba74", edgecolor="#ea580c", alpha=0.95)
     ax_kge.set_title("A) Eficiencia de Kling-Gupta (KGE Medio): CHIRPS v2.0 vs. CHIRPS v3.0", fontsize=10.5, fontweight="bold")
     ax_kge.set_ylabel("KGE Medio", fontsize=9.5, fontweight="bold")
     ax_kge.set_xticks(x)
@@ -742,8 +742,8 @@ def generate_chirps_v2_vs_v3_comparison_figure(
 
     # Panel B: Delta KGE (v3 - v2)
     dkge = df["delta_kge_v3_vs_v2"]
-    bar_cols = ["#059669" if v >= 0 else "#e11d48" for v in dkge]
-    bars_d = ax_dkge.bar(x, dkge, width=0.6, color=bar_cols, edgecolor="#1e293b", linewidth=0.6)
+    bar_cols = ["#6ee7b7" if v >= 0 else "#fda4af" for v in dkge]
+    bars_d = ax_dkge.bar(x, dkge, width=0.6, color=bar_cols, edgecolor="#334155", linewidth=0.6)
     ax_dkge.axhline(0, color="#0f172a", linewidth=1.1)
     for b in bars_d:
         h = b.get_height()
@@ -756,8 +756,8 @@ def generate_chirps_v2_vs_v3_comparison_figure(
     ax_dkge.set_xticklabels(short_labels, rotation=45, ha="right", fontsize=8)
 
     # Panel C: RMSE v2 vs v3
-    ax_rmse.bar(x - w/2, df["rmse_v2"], w, label="CHIRPS v2.0", color="#38bdf8", edgecolor="#0284c7", alpha=0.9)
-    ax_rmse.bar(x + w/2, df["rmse_v3"], w, label="CHIRPS v3.0", color="#14b8a6", edgecolor="#0d9488", alpha=0.9)
+    ax_rmse.bar(x - w/2, df["rmse_v2"], w, label="CHIRPS v2.0", color="#93c5fd", edgecolor="#2563eb", alpha=0.95)
+    ax_rmse.bar(x + w/2, df["rmse_v3"], w, label="CHIRPS v3.0", color="#fdba74", edgecolor="#ea580c", alpha=0.95)
     ax_rmse.set_title("C) Error Cuadrático Medio RMSE (mm/día) [Menor es Mejor]", fontsize=10.5, fontweight="bold")
     ax_rmse.set_ylabel("RMSE (mm/día)", fontsize=9.5, fontweight="bold")
     ax_rmse.set_xticks(x)
@@ -765,8 +765,8 @@ def generate_chirps_v2_vs_v3_comparison_figure(
     ax_rmse.legend(frameon=True, facecolor="white", fontsize=8.5)
 
     # Panel D: ETS v2 vs v3
-    ax_ets.bar(x - w/2, df["ets_v2"], w, label="ETS CHIRPS v2.0", color="#0284c7", edgecolor="#0369a1", alpha=0.85)
-    ax_ets.bar(x + w/2, df["ets_v3"], w, label="ETS CHIRPS v3.0", color="#0d9488", edgecolor="#0f766e", alpha=0.85)
+    ax_ets.bar(x - w/2, df["ets_v2"], w, label="ETS CHIRPS v2.0", color="#93c5fd", edgecolor="#2563eb", alpha=0.95)
+    ax_ets.bar(x + w/2, df["ets_v3"], w, label="ETS CHIRPS v3.0", color="#fdba74", edgecolor="#ea580c", alpha=0.95)
     ax_ets.set_title("D) Habilidad Categórica de Detección de Eventos Lluviosos (ETS)", fontsize=10.5, fontweight="bold")
     ax_ets.set_ylabel("Equitable Threat Score (ETS)", fontsize=9.5, fontweight="bold")
     ax_ets.set_xticks(x)

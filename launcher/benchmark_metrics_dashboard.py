@@ -448,8 +448,8 @@ def generate_v2_vs_v3_figure(df_comp: pd.DataFrame, out_path: Path) -> Optional[
     ]
 
     for ax, c2, c3, ylabel, title in panels:
-        ax.bar(x - w / 2, df_comp[c2], width=w, color="#0284c7", alpha=0.85, label="CHIRPS v2.0")
-        ax.bar(x + w / 2, df_comp[c3], width=w, color="#059669", alpha=0.85, label="CHIRPS v3.0")
+        ax.bar(x - w / 2, df_comp[c2], width=w, color="#93c5fd", edgecolor="#2563eb", linewidth=0.7, alpha=0.95, label="CHIRPS v2.0")
+        ax.bar(x + w / 2, df_comp[c3], width=w, color="#fdba74", edgecolor="#ea580c", linewidth=0.7, alpha=0.95, label="CHIRPS v3.0")
         if "Wet Days" in title:
             ax.axhline(0.0, color="#dc2626", linestyle="--", linewidth=1.0)
         ax.set_xticks(x)
@@ -537,16 +537,18 @@ def generate_metrics_boxplots(
             )
 
             for patch, eid in zip(bp["boxes"], exp_ids):
-                if eid in winner_ids:
-                    patch.set_facecolor("#10b981")
+                if re.search(r"EXP_[A-Z]+00", eid):
+                    patch.set_facecolor("#cbd5e1")
                     patch.set_alpha(0.85)
-                elif re.search(r"EXP_[A-Z]+00", eid):
-                    patch.set_facecolor("#94a3b8")
-                    patch.set_alpha(0.75)
                 else:
-                    patch.set_facecolor("#0284c7" if is_rain else "#d97706")
-                    patch.set_alpha(0.65)
-                patch.set_edgecolor("#1e293b")
+                    if is_rain:
+                        patch.set_facecolor("#bae6fd")
+                    elif var_type == "tmax":
+                        patch.set_facecolor("#fde68a")
+                    else:
+                        patch.set_facecolor("#ddd6fe")
+                    patch.set_alpha(0.85)
+                patch.set_edgecolor("#475569")
                 patch.set_linewidth(0.9)
 
             if ref_val is not None:
@@ -592,7 +594,12 @@ def _build_plotly_boxplot_payload(
     if df_v.empty:
         return []
 
-    winner_ids = set(df_ranked.loc[df_ranked["is_winner"], "experiment_id"].tolist())
+    if "is_admissible" in df_ranked.columns:
+        adm_mask = df_ranked["is_admissible"].astype(bool)
+    else:
+        adm_mask = ~df_ranked["experiment_id"].astype(str).str.contains(r"_Baseline|_Raw_|00_Raw|_IDW_|^01_", regex=True)
+    adm_ranked = df_ranked[(df_ranked["variable"] == var_type) & adm_mask].sort_values("rank")
+    top3_ids = adm_ranked["experiment_id"].head(3).tolist()
     exp_ids = sorted(df_v["experiment_id"].unique(), key=_exp_sort_key)
     is_rain = var_type in ("rainfall", "rainfall_v3")
     charts: List[Dict[str, Any]] = []
@@ -619,21 +626,33 @@ def _build_plotly_boxplot_payload(
                 w_maxs.append(float(high_vals.max()) if len(high_vals) else float(q3))
 
             is_raw = bool(re.search(r"EXP_[A-Z]+00", eid))
-            if eid in winner_ids:
-                color = "#10b981"
+            top_pos = top3_ids.index(eid) + 1 if eid in top3_ids else 0
+            if top_pos == 1:
+                fill_color, line_color = "#6ee7b7", "#059669"
+            elif top_pos == 2:
+                fill_color, line_color = "#a5b4fc", "#4f46e5"
+            elif top_pos == 3:
+                fill_color, line_color = "#fbcfe8", "#db2777"
             elif is_raw:
-                color = "#64748b"
+                fill_color, line_color = "#cbd5e1", "#64748b"
+            elif is_rain:
+                fill_color, line_color = "#bae6fd", "#0284c7"
+            elif var_type == "tmax":
+                fill_color, line_color = "#fde68a", "#d97706"
             else:
-                color = "#0284c7" if is_rain else "#d97706"
+                fill_color, line_color = "#ddd6fe", "#7c3aed"
             short_x = eid.replace("EXP_", "")
             traces.append({
                 "type": "box",
                 "name": short_x,
+                "exp_id": eid,
+                "is_raw": is_raw,
                 "y": y_vals,
                 "text": st_names,
                 "boxpoints": "outliers",
-                "marker": {"color": color, "size": 4, "opacity": 0},
-                "line": {"width": 1.4},
+                "fillcolor": fill_color,
+                "marker": {"color": line_color, "size": 4, "opacity": 0},
+                "line": {"color": line_color, "width": 1.4},
                 "hovertemplate": "<b>%{x}</b><br>Estación: %{text}<br>" + f"{title}: " + "%{y:.3f} " + unit + "<extra></extra>",
             })
 
@@ -706,8 +725,7 @@ def generate_metrics_dashboard(
         n_adm = int(df_sub["is_admissible"].sum())
         n_stn = int(df_sub["n_stations"].max()) if not df_sub.empty else 0
 
-        winner_rows = df_sub[df_sub["is_winner"]]
-        win = winner_rows.iloc[0] if not winner_rows.empty else df_sub.iloc[0]
+        adm_rows = df_sub[df_sub["is_admissible"]].head(3)
         raw_rows = df_sub[df_sub["is_raw_control"]]
         raw = raw_rows.iloc[0] if not raw_rows.empty else None
 
@@ -715,37 +733,37 @@ def generate_metrics_dashboard(
         corr_col = "r_spearman_mean" if is_rain else "r_mean"
         corr_lbl = "Spearman" if is_rain else "Pearson"
 
-        if raw is not None:
-            d_mae_pct = ((raw["mae_mean"] - win["mae_mean"]) / raw["mae_mean"] * 100.0) if raw["mae_mean"] > 0 else 0.0
-            d_rmse_pct = ((raw["rmse_mean"] - win["rmse_mean"]) / raw["rmse_mean"] * 100.0) if raw["rmse_mean"] > 0 else 0.0
-            d_corr = win[corr_col] - raw[corr_col]
-            vs_raw_html = (
-                f"<div class='text-lg font-bold text-sky-700 mt-1'>MAE {d_mae_pct:+.1f}% | RMSE {d_rmse_pct:+.1f}%</div>"
-                f"<div class='text-xs text-slate-600 mt-1'>Δ {corr_lbl}: <b>{d_corr:+.3f}</b> respecto a {raw['experiment_id']}</div>"
+        top3_items_html = []
+        for idx_t, (_, t_row) in enumerate(adm_rows.iterrows(), start=1):
+            border_cls = "border-emerald-300 bg-emerald-50/50" if idx_t == 1 else "border-sky-200 bg-sky-50/30"
+            badge_cls = "bg-emerald-600 text-white" if idx_t == 1 else ("bg-sky-600 text-white" if idx_t == 2 else "bg-indigo-600 text-white")
+            top3_items_html.append(
+                f"<div class='rounded-xl border {border_cls} p-3.5 shadow-sm'>"
+                f"<div class='flex items-center justify-between gap-2'>"
+                f"<span class='px-2 py-0.5 text-[10px] font-bold rounded {badge_cls}'>Sugerido #{idx_t}</span>"
+                f"<span class='text-xs font-bold text-slate-700'>Índice: {t_row['composite_score']:.3f}</span>"
+                f"</div>"
+                f"<div class='text-sm font-bold text-slate-900 mt-1.5 break-all'>{t_row['experiment_id']}</div>"
+                f"<div class='text-xs text-slate-600 mt-1'>MAE: <b>{t_row['mae_mean']:.3f}</b> {unit_str} | RMSE: <b>{t_row['rmse_mean']:.3f}</b> {unit_str} | {corr_lbl}: <b>{t_row[corr_col]:.3f}</b></div>"
+                f"</div>"
             )
-        else:
-            vs_raw_html = "<div class='text-sm text-slate-500 mt-1'>Sin control crudo disponible</div>"
+
+        raw_info = (
+            f"Control sin corregir: <b>{raw['experiment_id']}</b> (MAE: <b>{raw['mae_mean']:.3f}</b> {unit_str}, RMSE: <b>{raw['rmse_mean']:.3f}</b> {unit_str}, {corr_lbl}: <b>{raw[corr_col]:.3f}</b>)"
+            if raw is not None else "Sin control crudo disponible"
+        )
 
         cards_html[vt] = f"""
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <div class="bg-emerald-50/60 rounded-xl border border-emerald-300 p-4 shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wider text-emerald-800">Ganador Propuesto Admisible</div>
-            <div class="text-base font-bold text-slate-900 mt-1 break-all">{win['experiment_id']}</div>
-            <div class="text-xs text-slate-700 mt-1.5">
-              Índice Compuesto: <b>{win['composite_score']:.3f}</b> |
-              MAE: <b>{win['mae_mean']:.3f}</b> {unit_str} |
-              RMSE: <b>{win['rmse_mean']:.3f}</b> {unit_str} |
-              {corr_lbl}: <b>{win[corr_col]:.3f}</b>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">Top 3 Candidatos Sugeridos (Admisibles)</h3>
+              <p class="text-[11px] text-slate-500">{raw_info} • {n_adm} admisibles / {n_exp} totales ({n_stn} estaciones de validación)</p>
             </div>
+            <span id="top3-profile-badge-{vt}" class="text-[11px] font-semibold px-2.5 py-1 rounded bg-slate-100 text-slate-700 border border-slate-200">Perfil: Equilibrado</span>
           </div>
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Mejora Neta frente al Control Crudo</div>
-            {vs_raw_html}
-          </div>
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cobertura y Admisibilidad</div>
-            <div class="text-lg font-bold text-slate-800 mt-1">{n_adm} admisibles / {n_exp} totales</div>
-            <div class="text-xs text-slate-500 mt-1">{n_stn} estaciones de validación (controles, base e IDW puro excluidos de ganador)</div>
+          <div id="top3-cards-{vt}" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {''.join(top3_items_html)}
           </div>
         </div>
         """
@@ -768,33 +786,46 @@ def generate_metrics_dashboard(
             for c_idx, (htitle, stype, hunit) in enumerate(header_specs)
         )
 
+        adm_top3_ids = list(adm_rows["experiment_id"].values)
         rows_str = []
         for _, r in df_sub.iterrows():
-            is_win = bool(r["is_winner"])
+            eid = r["experiment_id"]
             is_raw = bool(r["is_raw_control"])
             is_base = bool(r["is_baseline"])
             is_idw = bool(r["is_idw_bullseye"])
+            is_adm = bool(r["is_admissible"])
 
-            if is_win:
+            top_idx = adm_top3_ids.index(eid) + 1 if eid in adm_top3_ids else 0
+            if top_idx == 1:
                 row_cls = "bg-emerald-50/70 font-medium"
-                badge = " <span class='ml-1 px-1.5 py-0.5 text-[10px] rounded bg-emerald-600 text-white font-semibold'>Ganador</span>"
+                badge = " <span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-emerald-600 text-white font-semibold'>Sugerido #1</span>"
+            elif top_idx in (2, 3):
+                row_cls = "bg-sky-50/50 font-medium"
+                badge = f" <span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-sky-600 text-white font-semibold'>Sugerido #{top_idx}</span>"
             elif is_raw:
                 row_cls = "bg-slate-100/80 font-medium"
-                badge = " <span class='ml-1 px-1.5 py-0.5 text-[10px] rounded bg-slate-200 text-slate-700'>Control</span>"
+                badge = " <span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-slate-200 text-slate-700'>Control</span>"
             elif is_base:
                 row_cls = "hover:bg-slate-50"
-                badge = " <span class='ml-1 px-1.5 py-0.5 text-[10px] rounded bg-amber-100 text-amber-800'>Base</span>"
+                badge = " <span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-amber-100 text-amber-800'>Base</span>"
             elif is_idw:
                 row_cls = "hover:bg-slate-50"
-                badge = " <span class='ml-1 px-1.5 py-0.5 text-[10px] rounded bg-rose-100 text-rose-700'>IDW (no admisible)</span>"
+                badge = " <span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-rose-100 text-rose-700'>IDW (no admisible)</span>"
             else:
                 row_cls = "hover:bg-slate-50"
-                badge = ""
+                badge = "<span class='role-badge'></span>"
+
+            row_metrics_dict = {
+                col: (None if pd.isna(r.get(f"{col}_mean", np.nan)) else round(float(r.get(f"{col}_mean", 0.0)), 6))
+                for col, _, _, _ in mlist
+            }
+            metrics_json_attr = json.dumps(row_metrics_dict).replace("'", "&#39;")
+            role_type = "raw" if is_raw else ("base" if is_base else ("idw" if is_idw else "adm"))
 
             cells = [
-                f"<td data-sort-val='{int(r['rank'])}' class='px-3 py-2 text-xs font-bold text-slate-600'>#{int(r['rank'])}</td>",
-                f"<td data-sort-val='{r['experiment_id']}' class='px-3 py-2 text-xs font-mono text-slate-800 whitespace-nowrap'>{r['experiment_id']}{badge}</td>",
-                f"<td data-sort-val='{float(r['composite_score']):.8f}' class='px-3 py-2 text-xs font-bold text-sky-800 whitespace-nowrap'>{r['composite_score']:.3f}</td>",
+                f"<td data-sort-val='{int(r['rank'])}' class='rank-cell px-3 py-2 text-xs font-bold text-slate-600'>#{int(r['rank'])}</td>",
+                f"<td data-sort-val='{eid}' class='px-3 py-2 text-xs font-mono text-slate-800 whitespace-nowrap'>{eid}{badge}</td>",
+                f"<td data-sort-val='{float(r['composite_score']):.8f}' class='score-cell px-3 py-2 text-xs font-bold text-sky-800 whitespace-nowrap'>{r['composite_score']:.3f}</td>",
             ]
             for col, _, _, _ in mlist:
                 m_val = r.get(f"{col}_mean", np.nan)
@@ -808,17 +839,33 @@ def generate_metrics_dashboard(
                         f"<span class='text-slate-400 text-[11px]'>(med: {med_val:.3f})</span>"
                         f"</td>"
                     )
-            rows_str.append(f"<tr class='{row_cls} border-b border-slate-100'>{''.join(cells)}</tr>")
+            rows_str.append(
+                f"<tr data-exp-id='{eid}' data-admissible='{str(is_adm).lower()}' data-role='{role_type}' "
+                f"data-metrics='{metrics_json_attr}' class='{row_cls} border-b border-slate-100'>{''.join(cells)}</tr>"
+            )
 
         tables_html[vt] = f"""
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-8">
-          <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div>
               <h3 class="text-sm font-bold text-slate-800">Resumen Regional por Experimento (Media y Mediana sobre Estaciones de Validación)</h3>
-              <p class="text-[11px] text-slate-500 mt-0.5">Haz clic en cualquier columna para ordenar ascendente o descendentemente.</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">Haz clic en cualquier columna para ordenar o cambia el criterio de prioridad para evaluar la estabilidad del Top 3.</p>
             </div>
-            <input type="text" oninput="filterTable('{table_id}', this.value)" placeholder="Filtrar experimento..."
-              class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 w-full sm:w-56" />
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="profile-{vt}" class="text-xs font-semibold text-slate-600">Criterio de Prioridad:</label>
+              <select id="profile-{vt}" onchange="applyPriorityProfile('{vt}', this.value, {str(is_rain).lower()})"
+                class="px-2.5 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="balanced">Equilibrado (Estándar)</option>
+                <option value="daily_error">Menor Error Diario (MAE/RMSE)</option>
+                <option value="bias_control">Balance Hídrico / Térmico (Sesgo)</option>
+                <option value="extremes">Eventos Extremos (RMSE/Percentiles)</option>
+              </select>
+              <input type="text" oninput="filterTable('{table_id}', this.value)" placeholder="Filtrar experimento..."
+                class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 w-44" />
+            </div>
+          </div>
+          <div class="px-5 py-2 bg-slate-50/60 border-b border-slate-100 text-[11px] text-slate-500" id="weights-desc-{vt}">
+            Ponderación activa: {'30% Spearman + 20% MAE + 20% RMSE + 15% |Mean Bias| + 10% |Wet Days Bias| + 5% |Var Bias|' if is_rain else '30% Pearson + 25% RMSE + 20% MAE + 15% |Mean Bias| + 10% |Var Bias|'}
           </div>
           <div class="overflow-x-auto">
             <table id="{table_id}" class="min-w-full divide-y divide-slate-200">
@@ -862,7 +909,7 @@ def generate_metrics_dashboard(
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
             <div>
               <h3 class="text-base font-bold text-slate-800">Comparación entre Experimentos mediante Diagramas de Caja (Boxplots)</h3>
-              <p class="text-xs text-slate-500">Vista limpia por defecto (cajas y bigotes) para resaltar diferencias entre medianas y rangos intercuartílicos. El ganador propuesto aparece en verde y el control crudo en gris.</p>
+              <p class="text-xs text-slate-500">Vista limpia por defecto (cajas y bigotes). Colores sincronizados con el criterio de prioridad: <span class="font-semibold text-emerald-700">Sugerido #1 (menta)</span>, <span class="font-semibold text-indigo-700">#2 (índigo)</span>, <span class="font-semibold text-pink-700">#3 (rosa)</span> y <span class="font-semibold text-slate-600">Control (gris)</span>.</p>
             </div>
             <button onclick="toggleOutliers()" class="outlier-toggle-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-sm whitespace-nowrap">
               Mostrar outliers
@@ -1015,6 +1062,63 @@ def generate_metrics_dashboard(
         </section>
         """)
 
+    # Executive Summary tab (placed right before Metodología)
+    tab_buttons.append(
+        "<button onclick=\"switchTab('exec')\" id=\"tab-btn-exec\" "
+        "class=\"tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-800 hover:bg-slate-50 rounded-t-lg transition\">"
+        "Resumen Ejecutivo</button>"
+    )
+
+    tab_panels.append("""
+    <section id="tab-panel-exec" class="tab-panel hidden space-y-6">
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Resumen Ejecutivo Multivariable: Top 3 Candidatos Sugeridos</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Selecciona el criterio de prioridad operativa para actualizar simultáneamente el Top 3 y la comparativa contra el control crudo.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="exec-profile-select" class="text-xs font-semibold text-slate-700">Criterio Global:</label>
+          <select id="exec-profile-select" onchange="applySimpleExecutiveProfile(this.value)"
+            class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <option value="balanced">Equilibrado (Estándar)</option>
+            <option value="daily_error">Menor Error Diario (MAE/RMSE)</option>
+            <option value="bias_control">Balance Hídrico / Térmico (Sesgo)</option>
+            <option value="extremes">Eventos Extremos (RMSE/Percentiles)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="exec-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5"></div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-4">
+        <div class="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-base text-slate-900">Comparativa Dinámica (Boxplots): Control Crudo vs. Top 3 Sugeridos</h3>
+            <p class="text-xs text-slate-500">Distribución sobre las estaciones independientes de validación.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="exec-metric-select" class="text-xs font-semibold text-slate-600">Métrica:</label>
+            <select id="exec-metric-select" onchange="applySimpleExecutiveProfile(document.getElementById('exec-profile-select').value)"
+              class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="mae">MAE</option>
+              <option value="rmse">RMSE</option>
+              <option value="corr">Correlación (Spearman / Pearson)</option>
+              <option value="mean_bias">Mean Bias</option>
+              <option value="var_bias">Variance Bias</option>
+            </select>
+            <span id="exec-profile-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded bg-slate-100 text-slate-700 border border-slate-200">Perfil: Equilibrado</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-slate-50/50 rounded-lg p-3 border border-slate-200"><h4 class="text-xs font-bold text-sky-800 mb-1">Precipitación (CHIRPS v2.0)</h4><div id="exec-plot-rainfall" style="height:300px;"></div></div>
+          <div class="bg-slate-50/50 rounded-lg p-3 border border-slate-200"><h4 class="text-xs font-bold text-teal-800 mb-1">Precipitación (CHIRPS v3.0)</h4><div id="exec-plot-rainfall_v3" style="height:300px;"></div></div>
+          <div class="bg-slate-50/50 rounded-lg p-3 border border-slate-200"><h4 class="text-xs font-bold text-amber-800 mb-1">Temperatura Máxima (Tmax)</h4><div id="exec-plot-tmax" style="height:300px;"></div></div>
+          <div class="bg-slate-50/50 rounded-lg p-3 border border-slate-200"><h4 class="text-xs font-bold text-violet-800 mb-1">Temperatura Mínima (Tmin)</h4><div id="exec-plot-tmin" style="height:300px;"></div></div>
+        </div>
+      </div>
+    </section>
+    """)
+
     # Methodological description tab
     tab_buttons.append(
         "<button onclick=\"switchTab('metodologia')\" id=\"tab-btn-metodologia\" "
@@ -1115,22 +1219,32 @@ def generate_metrics_dashboard(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Métricas Estadísticas de Evaluación — {region_name} (1991–2020)</title>
+  <title>Evaluación Comparativa de Métricas Estadísticas y de Distribución — simple | {region_name} (1991–2020)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+    body {{ font-family: 'Inter', sans-serif; }}
+    .font-mono {{ font-family: 'JetBrains Mono', monospace; }}
+  </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
   <header class="bg-slate-900 text-white shadow-md">
-    <div class="max-w-7xl mx-auto px-6 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div>
-        <h1 class="text-xl md:text-2xl font-bold tracking-tight">Evaluación Comparativa de Métricas Estadísticas y de Distribución</h1>
+        <h1 class="text-xl md:text-2xl font-bold tracking-tight">Evaluación Comparativa de Métricas Estadísticas y de Distribución — simple</h1>
         <p class="text-xs md:text-sm text-slate-300 mt-1">Región: <b>{region_name}</b> | Período: <b>1991–2020</b> | Validación sobre estaciones independientes</p>
       </div>
-      <div class="text-xs text-slate-400">Generado: {timestamp}</div>
+      <div class="flex items-center gap-3">
+        <a href="benchmark_simple_metrics_summary.csv" download class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs px-3 py-1.5 rounded-lg border border-slate-700 transition font-medium">
+          <span>Descargar CSV</span>
+        </a>
+        <span class="text-xs text-slate-400">Generado: {timestamp}</span>
+      </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 md:px-6 py-6">
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
     <div class="border-b border-slate-300 mb-6 flex flex-wrap gap-1">
       {''.join(tab_buttons)}
     </div>
@@ -1147,12 +1261,17 @@ def generate_metrics_dashboard(
 
     function renderTabCharts(tabKey) {{
       if (renderedTabs.has(tabKey)) return;
+      if (tabKey === 'exec') {{
+        const profEl = document.getElementById('exec-profile-select');
+        applySimpleExecutiveProfile(profEl ? profEl.value : 'balanced');
+        return;
+      }}
       if (tabKey === 'v2v3') {{
         renderedTabs.add(tabKey);
         for (const c of V2V3_CHARTS) {{
           const traces = [
-            {{ type: 'bar', name: 'CHIRPS v2.0', x: c.x, y: c.v2, marker: {{ color: '#0284c7' }} }},
-            {{ type: 'bar', name: 'CHIRPS v3.0', x: c.x, y: c.v3, marker: {{ color: '#059669' }} }}
+            {{ type: 'bar', name: 'CHIRPS v2.0', x: c.x, y: c.v2, marker: {{ color: '#93c5fd', line: {{ color: '#2563eb', width: 1 }} }} }},
+            {{ type: 'bar', name: 'CHIRPS v3.0', x: c.x, y: c.v3, marker: {{ color: '#fdba74', line: {{ color: '#ea580c', width: 1 }} }} }}
           ];
           const layout = {{
             barmode: 'group',
@@ -1289,6 +1408,284 @@ def generate_metrics_dashboard(
         const text = Array.from(r.children).slice(0, 2).map(c => c.textContent.toLowerCase()).join(' ');
         r.style.display = text.includes(q) ? '' : 'none';
       }});
+    }}
+
+    const SIMPLE_PROFILES = {{
+      rain: {{
+        balanced: {{ label: 'Equilibrado', desc: '30% Spearman + 20% MAE + 20% RMSE + 15% |Mean Bias| + 10% |Wet Days Bias| + 5% |Var Bias|', weights: {{ r_spearman: 0.30, mae: 0.20, rmse: 0.20, mean_bias: 0.15, wet_days_bias: 0.10, var_bias: 0.05 }} }},
+        daily_error: {{ label: 'Menor Error Diario', desc: '40% MAE + 40% RMSE + 20% Spearman', weights: {{ mae: 0.40, rmse: 0.40, r_spearman: 0.20 }} }},
+        bias_control: {{ label: 'Balance Hídrico (Sesgo)', desc: '40% |Mean Bias| + 30% |Wet Days Bias| + 15% MAE + 15% Spearman', weights: {{ mean_bias: 0.40, wet_days_bias: 0.30, mae: 0.15, r_spearman: 0.15 }} }},
+        extremes: {{ label: 'Eventos Extremos', desc: '40% RMSE + 30% |P95 Bias| + 15% |Var Bias| + 15% Spearman', weights: {{ rmse: 0.40, p95_bias: 0.30, var_bias: 0.15, r_spearman: 0.15 }} }}
+      }},
+      temp: {{
+        balanced: {{ label: 'Equilibrado', desc: '30% Pearson + 25% RMSE + 20% MAE + 15% |Mean Bias| + 10% |Var Bias|', weights: {{ r: 0.30, rmse: 0.25, mae: 0.20, mean_bias: 0.15, var_bias: 0.10 }} }},
+        daily_error: {{ label: 'Menor Error Diario', desc: '40% MAE + 40% RMSE + 20% Pearson', weights: {{ mae: 0.40, rmse: 0.40, r: 0.20 }} }},
+        bias_control: {{ label: 'Balance Térmico (Sesgo)', desc: '45% |Mean Bias| + 25% |Var Bias| + 15% MAE + 15% Pearson', weights: {{ mean_bias: 0.45, var_bias: 0.25, mae: 0.15, r: 0.15 }} }},
+        extremes: {{ label: 'Eventos Extremos', desc: '40% RMSE + 20% |P90 Bias| + 20% |P10 Bias| + 20% Pearson', weights: {{ rmse: 0.40, p90_bias: 0.20, p10_bias: 0.20, r: 0.20 }} }}
+      }}
+    }};
+
+    function applyPriorityProfile(vt, profileKey, isRain) {{
+      const table = document.getElementById('table-' + vt);
+      if (!table) return;
+      const cfg = (isRain ? SIMPLE_PROFILES.rain : SIMPLE_PROFILES.temp)[profileKey];
+      if (!cfg) return;
+
+      const descEl = document.getElementById('weights-desc-' + vt);
+      if (descEl) descEl.textContent = 'Ponderación activa: ' + cfg.desc;
+      const badgeEl = document.getElementById('top3-profile-badge-' + vt);
+      if (badgeEl) badgeEl.textContent = 'Perfil: ' + cfg.label;
+
+      const tbody = table.querySelector('tbody');
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+      const parsed = rows.map(tr => ({{
+        tr,
+        eid: tr.getAttribute('data-exp-id'),
+        isAdm: tr.getAttribute('data-admissible') === 'true',
+        role: tr.getAttribute('data-role'),
+        m: JSON.parse(tr.getAttribute('data-metrics') || '{{}}')
+      }}));
+
+      // Compute min/max for each weighted metric
+      const stats = {{}};
+      for (const key of Object.keys(cfg.weights)) {{
+        const isCorr = (key === 'r' || key === 'r_spearman');
+        const vals = parsed.map(p => p.m[key]).filter(v => v !== null && v !== undefined && !Number.isNaN(v)).map(v => isCorr ? Math.max(0, Math.min(1, v)) : Math.abs(v));
+        stats[key] = {{
+          isCorr,
+          min: vals.length ? Math.min(...vals) : 0,
+          max: vals.length ? Math.max(...vals) : 1
+        }};
+      }}
+
+      for (const item of parsed) {{
+        let score = 0;
+        for (const [key, w] of Object.entries(cfg.weights)) {{
+          const raw = item.m[key];
+          if (raw === null || raw === undefined || Number.isNaN(raw)) continue;
+          const st = stats[key];
+          const val = st.isCorr ? Math.max(0, Math.min(1, raw)) : Math.abs(raw);
+          const norm = (st.max - st.min <= 1e-12) ? 1.0 : (st.isCorr ? (val - st.min) / (st.max - st.min) : 1.0 - (val - st.min) / (st.max - st.min));
+          score += w * Math.max(0, Math.min(1, norm));
+        }}
+        item.score = score;
+      }}
+
+      parsed.sort((a, b) => b.score - a.score);
+      const top3 = parsed.filter(p => p.isAdm).slice(0, 3).map(p => p.eid);
+
+      parsed.forEach((item, idx) => {{
+        const rank = idx + 1;
+        const rankCell = item.tr.querySelector('.rank-cell');
+        if (rankCell) {{
+          rankCell.setAttribute('data-sort-val', rank);
+          rankCell.textContent = '#' + rank;
+        }}
+        const scoreCell = item.tr.querySelector('.score-cell');
+        if (scoreCell) {{
+          scoreCell.setAttribute('data-sort-val', item.score.toFixed(8));
+          scoreCell.textContent = item.score.toFixed(3);
+        }}
+        const topIdx = top3.indexOf(item.eid) + 1;
+        const roleBadge = item.tr.querySelector('.role-badge');
+        item.tr.classList.remove('bg-emerald-50/70', 'bg-sky-50/50', 'bg-slate-100/80', 'font-medium');
+        if (topIdx === 1) {{
+          item.tr.classList.add('bg-emerald-50/70', 'font-medium');
+          if (roleBadge) roleBadge.outerHTML = "<span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-emerald-600 text-white font-semibold'>Sugerido #1</span>";
+        }} else if (topIdx === 2 || topIdx === 3) {{
+          item.tr.classList.add('bg-sky-50/50', 'font-medium');
+          if (roleBadge) roleBadge.outerHTML = `<span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-sky-600 text-white font-semibold'>Sugerido #${{topIdx}}</span>`;
+        }} else if (item.role === 'raw') {{
+          item.tr.classList.add('bg-slate-100/80', 'font-medium');
+          if (roleBadge) roleBadge.outerHTML = "<span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-slate-200 text-slate-700'>Control</span>";
+        }} else if (item.role === 'base') {{
+          if (roleBadge) roleBadge.outerHTML = "<span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-amber-100 text-amber-800'>Base</span>";
+        }} else if (item.role === 'idw') {{
+          if (roleBadge) roleBadge.outerHTML = "<span class='role-badge ml-1 px-1.5 py-0.5 text-[10px] rounded bg-rose-100 text-rose-700'>IDW (no admisible)</span>";
+        }} else {{
+          if (roleBadge) roleBadge.outerHTML = "<span class='role-badge'></span>";
+        }}
+        tbody.appendChild(item.tr);
+      }});
+
+      const cardsWrap = document.getElementById('top3-cards-' + vt);
+      if (cardsWrap) {{
+        const unitStr = isRain ? 'mm/día' : '°C';
+        const corrKey = isRain ? 'r_spearman' : 'r';
+        const corrLbl = isRain ? 'Spearman' : 'Pearson';
+        const admItems = parsed.filter(p => p.isAdm).slice(0, 3);
+        cardsWrap.innerHTML = admItems.map((it, i) => {{
+          const n = i + 1;
+          const borderCls = n === 1 ? 'border-emerald-300 bg-emerald-50/50' : 'border-sky-200 bg-sky-50/30';
+          const badgeCls = n === 1 ? 'bg-emerald-600 text-white' : (n === 2 ? 'bg-sky-600 text-white' : 'bg-indigo-600 text-white');
+          const mae = (it.m.mae ?? 0).toFixed(3);
+          const rmse = (it.m.rmse ?? 0).toFixed(3);
+          const corr = (it.m[corrKey] ?? 0).toFixed(3);
+          return `<div class='rounded-xl border ${{borderCls}} p-3.5 shadow-sm'>
+            <div class='flex items-center justify-between gap-2'>
+              <span class='px-2 py-0.5 text-[10px] font-bold rounded ${{badgeCls}}'>Sugerido #${{n}}</span>
+              <span class='text-xs font-bold text-slate-700'>Índice: ${{it.score.toFixed(3)}}</span>
+            </div>
+            <div class='text-sm font-bold text-slate-900 mt-1.5 break-all'>${{it.eid}}</div>
+            <div class='text-xs text-slate-600 mt-1'>MAE: <b>${{mae}}</b> ${{unitStr}} | RMSE: <b>${{rmse}}</b> ${{unitStr}} | ${{corrLbl}}: <b>${{corr}}</b></div>
+          </div>`;
+        }}).join('');
+      }}
+
+      syncSimpleBoxplotColors(vt, top3, isRain);
+    }}
+
+    function computeSimpleScoredRows(vt, profileKey, isRain) {{
+      const table = document.getElementById('table-' + vt);
+      if (!table) return [];
+      const cfg = (isRain ? SIMPLE_PROFILES.rain : SIMPLE_PROFILES.temp)[profileKey];
+      if (!cfg) return [];
+      const rows = Array.from(table.querySelectorAll('tbody tr')).map(tr => ({{
+        eid: tr.getAttribute('data-exp-id'),
+        isAdm: tr.getAttribute('data-admissible') === 'true',
+        role: tr.getAttribute('data-role'),
+        m: JSON.parse(tr.getAttribute('data-metrics') || '{{}}')
+      }}));
+      const stats = {{}};
+      for (const key of Object.keys(cfg.weights)) {{
+        const isCorr = (key === 'r' || key === 'r_spearman');
+        const vals = rows.map(p => p.m[key]).filter(v => v !== null && v !== undefined && !Number.isNaN(v)).map(v => isCorr ? Math.max(0, Math.min(1, v)) : Math.abs(v));
+        stats[key] = {{ isCorr, min: vals.length ? Math.min(...vals) : 0, max: vals.length ? Math.max(...vals) : 1 }};
+      }}
+      for (const item of rows) {{
+        let score = 0;
+        for (const [key, w] of Object.entries(cfg.weights)) {{
+          const raw = item.m[key];
+          if (raw === null || raw === undefined || Number.isNaN(raw)) continue;
+          const st = stats[key];
+          const val = st.isCorr ? Math.max(0, Math.min(1, raw)) : Math.abs(raw);
+          const norm = (st.max - st.min <= 1e-12) ? 1.0 : (st.isCorr ? (val - st.min) / (st.max - st.min) : 1.0 - (val - st.min) / (st.max - st.min));
+          score += w * Math.max(0, Math.min(1, norm));
+        }}
+        item.score = score;
+      }}
+      rows.sort((a, b) => b.score - a.score);
+      return rows;
+    }}
+
+    function applySimpleExecutiveProfile(profileKey) {{
+      const varsMeta = [
+        {{ vt: 'rainfall', title: 'Precipitación (CHIRPS v2.0)', border: 'border-sky-500', accent: 'text-sky-700', isRain: true, unit: 'mm/día' }},
+        {{ vt: 'rainfall_v3', title: 'Precipitación (CHIRPS v3.0)', border: 'border-teal-500', accent: 'text-teal-700', isRain: true, unit: 'mm/día' }},
+        {{ vt: 'tmax', title: 'Temperatura Máxima (Tmax)', border: 'border-amber-500', accent: 'text-amber-700', isRain: false, unit: '°C' }},
+        {{ vt: 'tmin', title: 'Temperatura Mínima (Tmin)', border: 'border-violet-500', accent: 'text-violet-700', isRain: false, unit: '°C' }}
+      ];
+      const cfg = SIMPLE_PROFILES.rain[profileKey];
+      const badge = document.getElementById('exec-profile-badge');
+      if (badge && cfg) badge.textContent = 'Perfil: ' + cfg.label;
+
+      const grid = document.getElementById('exec-cards-grid');
+      if (grid) {{
+        grid.innerHTML = varsMeta.map(vm => {{
+          const scored = computeSimpleScoredRows(vm.vt, profileKey, vm.isRain);
+          if (!scored.length) return '';
+          const top3 = scored.filter(d => d.isAdm).slice(0, 3);
+          const corrKey = vm.isRain ? 'r_spearman' : 'r';
+          const corrLbl = vm.isRain ? 'ρ' : 'r';
+          const itemsHtml = top3.map((c, idx) => {{
+            const n = idx + 1;
+            const pill = n === 1 ? 'bg-emerald-600 text-white' : (n === 2 ? 'bg-indigo-600 text-white' : 'bg-pink-600 text-white');
+            return `<div class="py-2 ${{idx > 0 ? 'border-t border-slate-100' : ''}}">
+              <div class="flex items-center justify-between gap-1">
+                <span class="px-1.5 py-0.5 text-[10px] font-bold rounded ${{pill}}">#${{n}}</span>
+                <span class="text-[11px] font-bold text-slate-700">Índice: ${{c.score.toFixed(3)}}</span>
+              </div>
+              <div class="text-xs font-bold text-slate-900 mt-1 truncate" title="${{c.eid}}">${{c.eid}}</div>
+              <div class="text-[11px] text-slate-500">MAE: <b>${{(c.m.mae ?? 0).toFixed(3)}}</b> | RMSE: <b>${{(c.m.rmse ?? 0).toFixed(3)}}</b> | ${{corrLbl}}: <b>${{(c.m[corrKey] ?? 0).toFixed(3)}}</b></div>
+            </div>`;
+          }}).join('');
+          return `<div class="bg-white border-t-4 ${{vm.border}} rounded-xl p-4 shadow-sm border-x border-b border-slate-200">
+            <div class="text-xs font-bold ${{vm.accent}} uppercase tracking-wider mb-2">${{vm.title}}</div>
+            ${{itemsHtml}}
+          </div>`;
+        }}).join('');
+      }}
+
+      const execMetricEl = document.getElementById('exec-metric-select');
+      const selMetric = execMetricEl ? execMetricEl.value : 'mae';
+      for (const vm of varsMeta) {{
+        const plotEl = document.getElementById('exec-plot-' + vm.vt);
+        if (!plotEl) continue;
+        const scored = computeSimpleScoredRows(vm.vt, profileKey, vm.isRain);
+        if (!scored.length) continue;
+        const raw = scored.find(d => d.role === 'raw');
+        const top3 = scored.filter(d => d.isAdm).slice(0, 3);
+        const targetCol = (selMetric === 'corr') ? (vm.isRain ? 'r_spearman' : 'r') : selMetric;
+        const chartsForVar = PAYLOADS[vm.vt] || [];
+        const metricChart = chartsForVar.find(c => c.col === targetCol) || chartsForVar[0];
+        if (!metricChart) continue;
+
+        const traceByExp = {{}};
+        for (const t of metricChart.traces) traceByExp[t.exp_id] = t;
+        const items = [];
+        if (raw && traceByExp[raw.eid]) items.push({{ label: 'Control Crudo', trace: traceByExp[raw.eid], fill: '#cbd5e1', line: '#64748b' }});
+        const pCols = [{{ fill: '#6ee7b7', line: '#059669' }}, {{ fill: '#a5b4fc', line: '#4f46e5' }}, {{ fill: '#fbcfe8', line: '#db2777' }}];
+        top3.forEach((c, i) => {{
+          if (traceByExp[c.eid]) items.push({{ label: '#' + (i + 1) + ' ' + c.eid.replace('EXP_', '').slice(0, 15), trace: traceByExp[c.eid], fill: pCols[i].fill, line: pCols[i].line }});
+        }});
+
+        const wMins = [], wMaxs = [];
+        const traces = items.map(it => {{
+          const arr = (it.trace.y || []).slice().sort((a, b) => a - b);
+          if (arr.length) {{
+            const q1 = arr[Math.floor(arr.length * 0.25)], q3 = arr[Math.floor(arr.length * 0.75)], iqr = q3 - q1;
+            const lows = arr.filter(v => v >= q1 - 1.5 * iqr), highs = arr.filter(v => v <= q3 + 1.5 * iqr);
+            wMins.push(lows.length ? lows[0] : q1); wMaxs.push(highs.length ? highs[highs.length - 1] : q3);
+          }}
+          return {{
+            type: 'box', name: it.label, y: it.trace.y, text: it.trace.text, boxpoints: 'outliers',
+            fillcolor: it.fill, line: {{ color: it.line, width: 1.5 }}, marker: {{ color: it.line, size: 4, opacity: 0 }},
+            hovertemplate: '<b>%{{x}}</b><br>Estación: %{{text}}<br>' + metricChart.title + ': %{{y:.3f}}<extra></extra>'
+          }};
+        }});
+        let yRange = null;
+        if (wMins.length && wMaxs.length) {{
+          let yMin = Math.min(...wMins), yMax = Math.max(...wMaxs);
+          if (metricChart.ref_val !== null && metricChart.ref_val !== undefined) {{ yMin = Math.min(yMin, metricChart.ref_val); yMax = Math.max(yMax, metricChart.ref_val); }}
+          const pad = (yMax > yMin) ? (yMax - yMin) * 0.1 : 0.2;
+          yRange = [yMin - pad, yMax + pad];
+        }}
+        const layout = {{
+          margin: {{ t: 18, r: 12, b: 55, l: 50 }},
+          yaxis: {{ title: metricChart.title + ' (' + metricChart.unit + ')', range: yRange, autorange: !yRange, gridcolor: '#e2e8f0', titlefont: {{ size: 10 }} }},
+          xaxis: {{ tickfont: {{ size: 10 }} }}, showlegend: false, plot_bgcolor: '#ffffff', paper_bgcolor: 'rgba(0,0,0,0)',
+          shapes: metricChart.ref_val !== null && metricChart.ref_val !== undefined ? [{{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: metricChart.ref_val, y1: metricChart.ref_val, line: {{ color: '#dc2626', width: 1.2, dash: 'dash' }} }}] : []
+        }};
+        Plotly.newPlot(plotEl, traces, layout, {{ responsive: true, displaylogo: false }});
+      }}
+    }}
+
+    function syncSimpleBoxplotColors(vt, top3Ids, isRain) {{
+      const charts = PAYLOADS[vt];
+      if (!charts) return;
+      for (const ch of charts) {{
+        const fills = [];
+        const lines = [];
+        for (const t of ch.traces) {{
+          const pos = top3Ids.indexOf(t.exp_id) + 1;
+          let fc, lc;
+          if (pos === 1) {{ fc = '#6ee7b7'; lc = '#059669'; }}
+          else if (pos === 2) {{ fc = '#a5b4fc'; lc = '#4f46e5'; }}
+          else if (pos === 3) {{ fc = '#fbcfe8'; lc = '#db2777'; }}
+          else if (t.is_raw) {{ fc = '#cbd5e1'; lc = '#64748b'; }}
+          else if (isRain) {{ fc = '#bae6fd'; lc = '#0284c7'; }}
+          else if (vt === 'tmax') {{ fc = '#fde68a'; lc = '#d97706'; }}
+          else {{ fc = '#ddd6fe'; lc = '#7c3aed'; }}
+          t.fillcolor = fc;
+          t.line = Object.assign({{}}, t.line, {{ color: lc }});
+          t.marker = Object.assign({{}}, t.marker, {{ color: lc }});
+          fills.push(fc);
+          lines.push(lc);
+        }}
+        if (renderedTabs.has(vt)) {{
+          Plotly.restyle(ch.id, {{ fillcolor: fills, 'line.color': lines, 'marker.color': lines }});
+        }}
+      }}
     }}
 
     document.addEventListener('DOMContentLoaded', () => {{

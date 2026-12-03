@@ -2012,26 +2012,10 @@ def run_full_benchmark_suite(
     # 2. Compute rankings
     df_ranked = compute_leaderboard_ranking(df_summaries)
 
-    # Save summary CSV & JSON
-    csv_path = out_path / "benchmark_extended_leaderboard_summary.csv"
-    json_path = out_path / "benchmark_leaderboard.json"
+    # Save summary CSV
+    csv_path = out_path / "benchmark_extended_metrics_summary.csv"
     df_ranked.to_csv(csv_path, index=False)
-    with open(json_path, "w", encoding="utf-8") as jf:
-        json.dump(df_ranked.to_dict(orient="records"), jf, indent=2)
     print(f"  [CSV] Summary table saved: {csv_path}")
-
-    # Save consolidated station-by-station metrics CSV across all experiments
-    if not df_stations.empty:
-        df_st_out = df_stations.copy()
-        if "elev" in df_st_out.columns:
-            df_st_out["elevation_stratum"] = pd.cut(
-                df_st_out["elev"],
-                bins=[-1, 200, 800, 5000],
-                labels=["lowland_coast_<200m", "mid_valley_200_800m", "mountain_>800m"],
-            )
-        stations_csv_path = out_path / "benchmark_extended_metrics_by_station.csv"
-        df_st_out.to_csv(stations_csv_path, index=False)
-        print(f"  [CSV] Station-level metrics saved ({len(df_st_out)} rows): {stations_csv_path}")
 
     # 3. Generate high-resolution static diagnostic figures per variable
     from launcher.benchmark_figures import generate_chirps_v2_vs_v3_comparison_figure
@@ -2089,7 +2073,7 @@ def run_full_benchmark_suite(
     # 4b. Paired CHIRPS v2.0 vs. CHIRPS v3.0 comparison if both are present
     df_chirps_comp = compute_chirps_v2_vs_v3_comparison(df_ranked)
     if not df_chirps_comp.empty:
-        comp_csv = out_path / "benchmark_extended_chirps_v2_vs_v3_comparison.csv"
+        comp_csv = out_path / "benchmark_extended_metrics_v2_vs_v3.csv"
         df_chirps_comp.to_csv(comp_csv, index=False)
         print(f"  [CSV] CHIRPS v2 vs v3 paired comparison saved: {comp_csv}")
         v2v3_png = figures_base / "comparisons_winner_vs_raw" / "comparison_chirps_v2_vs_v3_head_to_head.png"
