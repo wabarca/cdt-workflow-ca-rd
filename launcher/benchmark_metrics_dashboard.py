@@ -14,6 +14,7 @@ import argparse
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import datetime
 import json
+import multiprocessing
 import re
 import sys
 from pathlib import Path
@@ -230,15 +231,17 @@ def harvest_distribution_metrics(
                 ))
 
     if pending_tasks:
-        print(f"  [Metrics] Procesando {len(pending_tasks)} experimentos en paralelo ({max_workers} workers)...")
-        with ProcessPoolExecutor(max_workers=max_workers) as pool:
+        print(f"  [Metrics] Procesando {len(pending_tasks)} experimentos en paralelo ({max_workers} workers)...", flush=True)
+        # Use 'spawn' so Linux does not fork after HDF5/NetCDF4/OpenMP/matplotlib are loaded
+        mp_ctx = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=max_workers, mp_context=mp_ctx) as pool:
             futs = [pool.submit(_compute_single_exp_metrics, t) for t in pending_tasks]
             for fut in as_completed(futs):
                 eid, err = fut.result()
                 if err:
-                    print(f"  [WARN] {eid}: {err}")
+                    print(f"  [WARN] {eid}: {err}", flush=True)
                 else:
-                    print(f"  [OK] {eid}")
+                    print(f"  [OK] {eid}", flush=True)
 
     summary_rows: List[Dict[str, Any]] = []
     station_rows: List[pd.DataFrame] = []
