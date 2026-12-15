@@ -34,7 +34,7 @@ paths:
   # --- Opción A: Archivos NetCDF 3D Únicos (Multi-temporales 1991-2020) ---
   # Si se especifican estas rutas, el lanzador los dividirá automáticamente en paralelo:
   raw_3d_netcdf_rainfall: "data/raw_netcdf/chirpsv2_ca-rd_1991-2020_centroamerica.nc"
-  raw_3d_netcdf_rainfall_v3: "data/raw_netcdf/chirpsv3_ca_rd_1991_2020_centroamerica.nc"
+  raw_3d_netcdf_rainfall_v3: "data/raw_netcdf/chirpsv3_ca-rd_1991_2020_centroamerica.nc"
   raw_3d_netcdf_tmax: "data/raw_netcdf/CHIRTS-ERA5.daily_Tmax.1991-2020_centroamerica.nc"
   raw_3d_netcdf_tmin: "data/raw_netcdf/CHIRTS-ERA5.daily_Tmin.1991-2020_centroamerica.nc"
 
@@ -83,7 +83,7 @@ regions:
   ca:
     name: "Centroamérica"
     raw_3d_netcdf_rainfall: "data/raw_netcdf/chirpsv2_ca-rd_1991-2020_centroamerica.nc"
-    raw_3d_netcdf_rainfall_v3: "data/raw_netcdf/chirpsv3_ca_rd_1991_2020_centroamerica.nc"
+    raw_3d_netcdf_rainfall_v3: "data/raw_netcdf/chirpsv3_ca-rd_1991_2020_centroamerica.nc"
     raw_3d_netcdf_tmax: "data/raw_netcdf/CHIRTS-ERA5.daily_Tmax.1991-2020_centroamerica.nc"
     raw_3d_netcdf_tmin: "data/raw_netcdf/CHIRTS-ERA5.daily_Tmin.1991-2020_centroamerica.nc"
     satellite_rainfall_dir: "data/chirps_daily/ca"
@@ -106,7 +106,7 @@ regions:
   rd:
     name: "República Dominicana"
     raw_3d_netcdf_rainfall: "data/raw_netcdf/chirpsv2_ca-rd_1991-2020_la_espanola.nc"
-    raw_3d_netcdf_rainfall_v3: "data/raw_netcdf/chirpsv3_ca_rd_1991_2020_la_espanola.nc"
+    raw_3d_netcdf_rainfall_v3: "data/raw_netcdf/chirpsv3_ca-rd_1991_2020_la_espanola.nc"
     raw_3d_netcdf_tmax: "data/raw_netcdf/CHIRTS-ERA5.daily_Tmax.1991-2020_la_espanola.nc"
     raw_3d_netcdf_tmin: "data/raw_netcdf/CHIRTS-ERA5.daily_Tmin.1991-2020_la_espanola.nc"
     satellite_rainfall_dir: "data/chirps_daily/rd"
