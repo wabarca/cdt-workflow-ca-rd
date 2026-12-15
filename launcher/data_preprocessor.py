@@ -523,21 +523,28 @@ def validate_project_inputs(
     # -------------------------------------------------------------------------
     dem_path_str = paths.get("dem_file", "data/topography/dem_srtm_90m.nc")
     dem_path = Path(dem_path_str).resolve()
+    clean_dem_name = "dem_rd_continental_land.nc" if str(region).lower() == "rd" else "dem_ca_continental_land.nc"
     if not dem_path.exists():
         cand = Path(dem_path_str)
         if cand.exists():
             dem_path = cand.resolve()
         else:
-            # Check candidate files in data/topography
+            # Check region-specific sanitized DEM or raw DEM fallback in data/topography
             topo_dir = Path("data/topography")
-            clean_pref = topo_dir / "dem_ca_continental_land.nc"
+            clean_pref = topo_dir / clean_dem_name
+            raw_cfg = paths.get("dem_raw_file")
             if clean_pref.exists():
                 dem_path = clean_pref.resolve()
                 warnings.append(f"Topografía DEM: Usando DEM sanitizado '{clean_pref.name}'")
+            elif raw_cfg and Path(raw_cfg).exists():
+                dem_path = Path(raw_cfg).resolve()
+                warnings.append(f"Topografía DEM: Usando DEM crudo de respaldo '{dem_path.name}' (se sanitizará al ejecutar la suite)")
             elif topo_dir.exists():
-                nc_cands = list(topo_dir.glob("*.nc"))
-                if nc_cands:
-                    dem_path = nc_cands[0].resolve()
+                reg_kw = ("dominicana", "rd", "espanola") if str(region).lower() == "rd" else ("gebco", "ca", "centroamerica", "srtm")
+                nc_cands = sorted(list(topo_dir.glob("*.nc")))
+                matched = [c for c in nc_cands if any(k in c.name.lower() for k in reg_kw)]
+                if matched:
+                    dem_path = matched[0].resolve()
                     warnings.append(f"Topografía DEM: Usando archivo topográfico '{dem_path.name}'")
 
     if not dem_path.exists():
@@ -588,7 +595,7 @@ def validate_project_inputs(
 
                 # Auditoría física para suites de temperatura
                 if elev_min < 0.0:
-                    clean_cand = dem_path.parent / "dem_ca_continental_land.nc"
+                    clean_cand = dem_path.parent / clean_dem_name
                     if clean_cand.exists() and clean_cand != dem_path:
                         with xr.open_dataset(clean_cand) as ds_clean:
                             c_var = "elevation" if "elevation" in ds_clean.data_vars else list(ds_clean.data_vars)[0]

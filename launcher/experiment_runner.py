@@ -1628,14 +1628,19 @@ def main() -> None:
         base_path = Path(args.base_config) if args.base_config else PROJECT_ROOT / "config" / "global_config.yaml"
         with open(base_path, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
-        paths = cfg.get("paths", {})
+        paths = dict(cfg.get("paths", {}))
+        if args.region in cfg.get("regions", {}):
+            paths.update(cfg["regions"][args.region])
         raw_dem = paths.get("dem_raw_file") or paths.get("dem_file", "data/topography/gebco_2026.nc")
         raw_p = (PROJECT_ROOT / raw_dem).resolve()
         if not raw_p.exists():
             topo_dir = PROJECT_ROOT / "data" / "topography"
-            cands = [f for f in topo_dir.glob("*.nc") if "land" not in f.name.lower()]
-            raw_p = cands[0].resolve() if cands else raw_p
-        out_p = PROJECT_ROOT / "data" / "topography" / "dem_ca_continental_land.nc"
+            reg_kw = ("dominicana", "rd", "espanola") if args.region == "rd" else ("gebco", "ca", "centroamerica", "srtm")
+            cands = [f for f in sorted(topo_dir.glob("*.nc")) if "land" not in f.name.lower()]
+            matched = [c for c in cands if any(k in c.name.lower() for k in reg_kw)]
+            raw_p = (matched[0] if matched else cands[0]).resolve() if cands else raw_p
+        clean_dem_name = "dem_rd_continental_land.nc" if args.region == "rd" else "dem_ca_continental_land.nc"
+        out_p = PROJECT_ROOT / "data" / "topography" / clean_dem_name
         bbox = (-93.0, 6.8, -76.8, 19.0) if args.region in ("ca", "centroamerica") else None
         res_p = sanitize_dem_for_temperature(raw_p, out_p, crop_bbox=bbox, clamp_min_zero=True, verbose=True)
         print(f"[OK] Sanitización completada: {res_p}")
