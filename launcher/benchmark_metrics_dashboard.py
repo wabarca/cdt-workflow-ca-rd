@@ -39,6 +39,7 @@ from launcher.station_manager import evaluate_netcdf_against_stations
 
 RAIN_METRICS: List[Tuple[str, str, str, Optional[float]]] = [
     ("mean_bias", "Mean Bias", "mm/día", 0.0),
+    ("pbias", "PBIAS", "%", 0.0),
     ("mae", "MAE", "mm/día", 0.0),
     ("rmse", "RMSE", "mm/día", 0.0),
     ("r_spearman", "Correlación (Spearman)", "Adimensional", 1.0),
@@ -1107,6 +1108,7 @@ def generate_metrics_dashboard(
               <option value="rmse">RMSE</option>
               <option value="corr">Correlación (Spearman / Pearson)</option>
               <option value="mean_bias">Mean Bias</option>
+              <option value="pbias">PBIAS (%)</option>
               <option value="var_bias">Variance Bias</option>
             </select>
             <span id="exec-profile-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded bg-slate-100 text-slate-700 border border-slate-200">Perfil: Equilibrado</span>
