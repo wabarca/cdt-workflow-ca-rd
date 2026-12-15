@@ -619,10 +619,14 @@ biasInterpolation <- function(interp.method, locbs, interp.grid,
     if(interp.method %in% c("idw", "okr")){
         vgm <- NULL
         if(interp.method == "okr"){
-            if(length(locbs$bs) > minstn){
+            if(length(locbs$bs) > minstn && stats::var(locbs$bs, na.rm = TRUE) > 1e-15){
                 exp.var <- gstat::variogram(bs~1, locations = locbs, cressie = TRUE)
                 vgm <- try(gstat::fit.variogram(exp.var, gstat::vgm(vgm.model)), silent = TRUE)
-                if(inherits(vgm, "try-error")) vgm <- NULL
+                if(inherits(vgm, "try-error") || is.null(vgm) ||
+                   any(is.na(vgm$range)) || any(vgm$range < 0) ||
+                   any(is.na(vgm$psill)) || any(vgm$psill < 0)){
+                    vgm <- NULL
+                }
                 # vgm <- try(automap::autofitVariogram(bs~1, input_data = locbs, model = vgm.model, cressie = TRUE), silent = TRUE)
                 # vgm <- if(!inherits(vgm, "try-error")) vgm$var_model else NULL
             }
